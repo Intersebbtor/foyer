@@ -106,7 +106,7 @@ class FoyerTvConnector(
                 throw LinkException(ErrorCode.unsupported, "TV speaks protocol ${hello.protocolVersion}")
             }
             if (!connection.isClosed) state.value = SessionState.Connected
-            return FoyerTvSession(tv.copy(name = hello.tvName), connection, options, state)
+            return FoyerTvSession(tv.copy(name = hello.tvName), connection, options, state, hello.appVersion)
         } catch (e: Throwable) {
             connection.close("connect failed")
             throw e

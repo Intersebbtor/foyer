@@ -1,5 +1,7 @@
 package app.foyer.companion
 
+import app.foyer.protocol.tr
+
 import android.app.Application
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -99,6 +101,58 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     private val saved = store.load()
 
     // ---- persisted state --------------------------------------------------------------------
+    /** The TV app this companion carries, when it is newer than the TV's. */
+    data class TvUpdate(val from: String, val to: String, val running: Boolean = false)
+    private val _tvUpdate = MutableStateFlow<TvUpdate?>(null)
+    val tvUpdate: StateFlow<TvUpdate?> = _tvUpdate.asStateFlow()
+    private var bundled: Pair<java.io.File, String>? = null
+
+    private suspend fun bundledTvApk(): Pair<java.io.File, String>? = bundled ?: withContext(Dispatchers.IO) {
+        runCatching {
+            val out = java.io.File(ctx.cacheDir, "foyer-tv-bundled.apk")
+            ctx.assets.open("foyer-tv.apk").use { input -> out.outputStream().use { input.copyTo(it) } }
+            ctx.packageManager.getPackageArchiveInfo(out.path, 0)?.versionName?.let { out to it }
+        }.getOrNull()
+    }.also { bundled = it }
+
+    private fun checkTvUpdate(s: TvSession) {
+        viewModelScope.launch {
+            val b = bundledTvApk()
+            _tvUpdate.value = if (b != null && app.foyer.protocol.Versions.isNewer(b.second, s.tvAppVersion)) {
+                TvUpdate(s.tvAppVersion.ifBlank { "?" }, b.second)
+            } else null
+        }
+    }
+
+    /** Sends the bundled TV app to the TV and starts its installer there. Fully local. */
+    fun updateTv() {
+        val s = session ?: return say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
+        val u = _tvUpdate.value ?: return
+        if (u.running) return
+        viewModelScope.launch {
+            _tvUpdate.value = u.copy(running = true)
+            try {
+                val (file, version) = bundledTvApk() ?: throw java.io.FileNotFoundException("foyer-tv.apk")
+                val name = "foyer-tv-$version.apk"
+                s.sendFile(
+                    name = name, mime = "application/vnd.android.package-archive", size = file.length(),
+                    target = FileTarget.INBOX, source = { file.inputStream() }, onProgress = {},
+                )
+                s.installFile(name)
+                _tvUpdate.value = null
+                say(tr("Update ist am Fernseher. Bitte dort „Installieren“ bestätigen.", "The update is on the TV. Please confirm \"Install\" there."))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _tvUpdate.value = u
+                say(describeError(e))
+            }
+        }
+    }
+
+    private val _language = MutableStateFlow(saved.language).also { app.foyer.protocol.I18n.apply(it.value) }
+    val language: StateFlow<app.foyer.protocol.AppLanguage> = _language.asStateFlow()
+
     private val _deviceName = MutableStateFlow(saved.deviceName)
     val deviceName: StateFlow<String> = _deviceName.asStateFlow()
     private val _tvs = MutableStateFlow(saved.tvs)
@@ -130,12 +184,12 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     /** "Share -> Foyer" with plain text: IMDb/Stremio links open in Stremio on the TV. */
     fun onSharedText(text: String?) {
         viewModelScope.launch {
-            val s = session ?: return@launch say("Nicht mit dem Fernseher verbunden.")
+            val s = session ?: return@launch say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
             when (val result = app.foyer.companion.stremio.StremioShareHandler.handle(s, text)) {
-                is app.foyer.companion.stremio.StremioShareHandler.Result.Opened -> say("Läuft in Stremio auf dem Fernseher.")
+                is app.foyer.companion.stremio.StremioShareHandler.Result.Opened -> say(tr("Läuft in Stremio auf dem Fernseher.", "Playing in Stremio on the TV."))
                 is app.foyer.companion.stremio.StremioShareHandler.Result.Failed -> say(result.message)
                 app.foyer.companion.stremio.StremioShareHandler.Result.NotStremio ->
-                    say("Geteilt werden können Dateien sowie IMDb- und Stremio-Links.")
+                    say(tr("Geteilt werden können Dateien sowie IMDb- und Stremio-Links.", "You can share files and IMDb or Stremio links."))
             }
         }
     }
@@ -166,13 +220,19 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     }
 
     private fun persist() {
-        runCatching { store.save(StoredState(_deviceName.value, _tvs.value, _activeFp.value)) }
-            .onFailure { say("Speichern fehlgeschlagen.") }
+        runCatching { store.save(StoredState(_deviceName.value, _tvs.value, _activeFp.value, _language.value)) }
+            .onFailure { say(tr("Speichern fehlgeschlagen.", "Saving failed.")) }
     }
 
     fun selectTab(tab: Tab) { _tab.value = tab }
 
     // ---- devices ----------------------------------------------------------------------------
+
+    fun setLanguage(language: app.foyer.protocol.AppLanguage) {
+        _language.value = language
+        app.foyer.protocol.I18n.apply(language)
+        persist()
+    }
 
     fun setDeviceName(name: String) {
         val clean = name.trim().take(40)
@@ -226,6 +286,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
             try {
                 val s = connector.connect(tv, _deviceName.value)
                 session = s
+                checkTvUpdate(s)
                 try {
                     attempt = 0
                     _conn.value = Conn.Connected(tv)
@@ -237,6 +298,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
                     }
                 } finally {
                     session = null
+                    _tvUpdate.value = null
                     s.close()
                 }
             } catch (e: CancellationException) {
@@ -245,7 +307,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
                 failure = e
             }
             val message = failure?.let { describeError(it) }
-                ?: ("Verbindung zu „${tv.name}“ verloren." + (lostReason?.let { " ($it)" } ?: ""))
+                ?: (tr("Verbindung zu „${tv.name}“ verloren.", "Lost connection to \"${tv.name}\".") + (lostReason?.let { " ($it)" } ?: ""))
             if (failure != null && needsRepairing(failure)) {
                 _conn.value = Conn.Failed(tv, message, repair = true)
                 return
@@ -283,8 +345,8 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
                 val st = e.status
                 _install.update { it + (st.name to st) }
                 when (st.state) {
-                    InstallState.SUCCESS -> say("„${st.name}“ ist installiert.")
-                    InstallState.FAILURE -> say("Installation von „${st.name}“ fehlgeschlagen. ${st.message}".trim())
+                    InstallState.SUCCESS -> say(tr("„${st.name}“ ist installiert.", "\"${st.name}\" is installed."))
+                    InstallState.FAILURE -> say(tr("Installation von „${st.name}“ fehlgeschlagen. ${st.message}", "Installing \"${st.name}\" failed. ${st.message}").trim())
                     InstallState.PENDING -> {}
                 }
             }
@@ -315,7 +377,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
         _tab.value = Tab.Devices
         _pairingOpen.value = true
         if (uri == null) {
-            _pair.value = PairState.Failed("Dieser Kopplungs-Link ist ungültig. Bitte den QR-Code am Fernseher neu scannen.")
+            _pair.value = PairState.Failed(tr("Dieser Kopplungs-Link ist ungültig. Bitte den QR-Code am Fernseher neu scannen.", "This pairing link is invalid. Please scan the QR code on the TV again."))
             return
         }
         pairViaQr(uri)
@@ -324,7 +386,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     private fun pairViaQr(uri: PairingUri) {
         pairJob?.cancel()
         pairJob = viewModelScope.launch {
-            _pair.value = PairState.Working("Verbinde mit „${uri.tvName}“ …")
+            _pair.value = PairState.Working(tr("Verbinde mit „${uri.tvName}“ …", "Connecting to \"${uri.tvName}\" …"))
             try {
                 finishPairing(connector.pairWithQr(uri, _deviceName.value))
             } catch (e: CancellationException) {
@@ -339,7 +401,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     fun pairViaCode(host: String, port: Int, code: String) {
         pairJob?.cancel()
         pairJob = viewModelScope.launch {
-            _pair.value = PairState.Working("Verbinde mit $host …")
+            _pair.value = PairState.Working(tr("Verbinde mit $host …", "Connecting to $host …"))
             try {
                 val pairing: CodePairing = connector.startCodePairing(host, port, code, _deviceName.value)
                 _pair.value = PairState.Check(pairing.checkCode)
@@ -357,11 +419,11 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
         val text = e.message.orEmpty().lowercase()
         return when {
             e is LinkException && e.code == ErrorCode.denied && "abgelaufen" in text ->
-                "Das Kopplungsfenster ist abgelaufen. Am Fernseher „Mit Handy koppeln“ neu öffnen und den QR-Code erneut scannen."
+                tr("Das Kopplungsfenster ist abgelaufen. Am Fernseher „Mit Handy koppeln“ neu öffnen und den QR-Code erneut scannen.", "The pairing window has expired. Open \"Pair with phone\" on the TV again and rescan the QR code.")
             e is LinkException && e.code == ErrorCode.denied && "abgelehnt" in text ->
-                "Die Kopplung wurde am Fernseher abgelehnt."
+                tr("Die Kopplung wurde am Fernseher abgelehnt.", "Pairing was declined on the TV.")
             e is LinkException && e.code == ErrorCode.denied ->
-                "Der Code stimmt nicht oder ist abgelaufen. Bitte den aktuellen Code vom Fernseher eingeben."
+                tr("Der Code stimmt nicht oder ist abgelaufen. Bitte den aktuellen Code vom Fernseher eingeben.", "The code is wrong or has expired. Please enter the current code from the TV.")
             else -> describeError(e)
         }
     }
@@ -371,7 +433,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
         _pair.value = PairState.Idle
         _pairingOpen.value = false
         _tab.value = Tab.Remote
-        say("Mit „${tv.name}“ gekoppelt.")
+        say(tr("Mit „${tv.name}“ gekoppelt.", "Paired with \"${tv.name}\"."))
         connectTo(tv)
     }
 
@@ -399,7 +461,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     fun submitText(text: String) { textQueue.trySend(text to TextAction.submit) }
 
     fun sendKey(key: RemoteKey) {
-        val s = session ?: return say("Nicht mit dem Fernseher verbunden.")
+        val s = session ?: return say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
         viewModelScope.launch { runCatching { s.sendKey(key) }.onFailure { say(describeError(it)) } }
     }
 
@@ -411,7 +473,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     }
 
     fun launchApp(pkg: String) {
-        val s = session ?: return say("Nicht mit dem Fernseher verbunden.")
+        val s = session ?: return say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
         viewModelScope.launch { runCatching { s.launchApp(pkg) }.onFailure { say(describeError(it)) } }
     }
 
@@ -422,7 +484,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
      * and the same edit is applied again (see [commitEdit]).
      */
     fun editConfig(edit: (LauncherConfig) -> LauncherConfig) {
-        val s = session ?: return say("Nicht mit dem Fernseher verbunden.")
+        val s = session ?: return say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
         val local = _config.value ?: return
         val after = edit(local)
         if (after == local) return
@@ -434,7 +496,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
                     val base = serverConfig ?: s.getConfig()
                     val r = commitEdit(base, edit, load = { s.getConfig() }, store = { s.setConfig(it) })
                     serverConfig = r.config
-                    if (r.conflicts > 0) say("Am Fernseher wurde zwischenzeitlich etwas geändert. Deine Änderung wurde neu angewendet.")
+                    if (r.conflicts > 0) say(tr("Am Fernseher wurde zwischenzeitlich etwas geändert. Deine Änderung wurde neu angewendet.", "Something changed on the TV in the meantime. Your change was applied again."))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -488,7 +550,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     }
 
     fun upload(uris: List<Uri>, target: FileTarget) {
-        if (session == null) return say("Nicht mit dem Fernseher verbunden.")
+        if (session == null) return say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
         uris.forEach { uri ->
             val meta = queryMeta(uri)
             val id = nextTransferId++
@@ -521,7 +583,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     private suspend fun runUpload(id: Long, uri: Uri, meta: Meta, target: FileTarget) {
         val s = session
         if (s == null) {
-            updateTransfer(id) { it.copy(state = TransferState.Failed, error = "Nicht verbunden.") }
+            updateTransfer(id) { it.copy(state = TransferState.Failed, error = tr("Nicht verbunden.", "Not connected.")) }
             return
         }
         updateTransfer(id) { it.copy(state = TransferState.Running) }
@@ -534,7 +596,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
                 onProgress = { sent -> updateTransfer(id) { it.copy(sent = sent) } },
             )
             updateTransfer(id) { it.copy(state = TransferState.Done, sent = if (it.size > 0) it.size else it.sent) }
-            if (target == FileTarget.WALLPAPER) say("Hintergrundbild gesendet.")
+            if (target == FileTarget.WALLPAPER) say(tr("Hintergrundbild gesendet.", "Wallpaper sent."))
             runCatching { _files.value = s.listFiles() }
         } catch (e: CancellationException) {
             throw e
@@ -569,15 +631,15 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
         viewModelScope.launch { runCatching { _files.value = s.listFiles() }.onFailure { say(describeError(it)) } }
     }
 
-    fun deleteFile(f: ReceivedFile) = fileAction("„${f.name}“ gelöscht.") { s ->
+    fun deleteFile(f: ReceivedFile) = fileAction(tr("„${f.name}“ gelöscht.", "\"${f.name}\" deleted.")) { s ->
         s.deleteFile(f.name); _files.value = s.listFiles()
     }
 
-    fun installFile(f: ReceivedFile) = fileAction("Installation gestartet. Bitte am Fernseher bestätigen.") { it.installFile(f.name) }
-    fun openFile(f: ReceivedFile) = fileAction("Wird am Fernseher geöffnet.") { it.openFile(f.name) }
+    fun installFile(f: ReceivedFile) = fileAction(tr("Installation gestartet. Bitte am Fernseher bestätigen.", "Installation started. Please confirm on the TV.")) { it.installFile(f.name) }
+    fun openFile(f: ReceivedFile) = fileAction(tr("Wird am Fernseher geöffnet.", "Opening on the TV.")) { it.openFile(f.name) }
 
     private fun fileAction(ok: String, block: suspend (TvSession) -> Unit) {
-        val s = session ?: return say("Nicht mit dem Fernseher verbunden.")
+        val s = session ?: return say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
         viewModelScope.launch {
             try { block(s); say(ok) } catch (e: CancellationException) { throw e } catch (e: Throwable) { say(describeError(e)) }
         }
@@ -585,6 +647,6 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
 
     // ---- demo helpers (fake only) -----------------------------------------------------------
     fun demoFocus(editable: Boolean) { viewModelScope.launch { FakeTvWorld.emitFocus(editable) } }
-    fun demoConflict() { FakeTvWorld.bumpSilently(); say("Demo: TV-Revision wurde still erhöht. Die nächste Änderung löst einen Konflikt aus.") }
+    fun demoConflict() { FakeTvWorld.bumpSilently(); say(tr("Demo: TV-Revision wurde still erhöht. Die nächste Änderung löst einen Konflikt aus.", "Demo: TV revision was bumped silently. The next change will cause a conflict.")) }
     fun demoDisconnect() { viewModelScope.launch { FakeTvWorld.disconnect() } }
 }

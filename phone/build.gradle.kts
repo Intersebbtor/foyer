@@ -15,8 +15,8 @@ android {
         applicationId = "app.foyer.companion"
         minSdk = 29
         targetSdk = 36
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 110
+        versionName = "1.1.0"
     }
     signingConfigs {
         // Release key from keystore.properties (not in git). Without it, or with -PfoyerSigning=debug, the debug key signs.
@@ -62,4 +62,26 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     implementation(libs.androidx.ui.tooling.preview)
     testImplementation(libs.kotlin.test.junit)
+}
+
+/** Copies the TV release APK into the companion's assets, so the phone can update the TV without internet. */
+abstract class BundleTvApk : DefaultTask() {
+    @get:InputFile abstract val apk: RegularFileProperty
+    @get:OutputDirectory abstract val outDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val dir = outDir.get().asFile.apply { mkdirs() }
+        apk.get().asFile.copyTo(File(dir, "foyer-tv.apk"), overwrite = true)
+    }
+}
+
+val bundleTvApk = tasks.register<BundleTvApk>("bundleTvApk") {
+    dependsOn(":tv:app:assembleRelease")
+    apk.set(rootProject.layout.projectDirectory.file("tv/app/build/outputs/apk/release/app-release.apk"))
+    outDir.set(layout.buildDirectory.dir("generated/tvApk"))
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(bundleTvApk, BundleTvApk::outDir) }
 }

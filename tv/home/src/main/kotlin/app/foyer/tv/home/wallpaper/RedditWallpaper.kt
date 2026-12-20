@@ -1,5 +1,7 @@
 package app.foyer.tv.home.wallpaper
 
+import app.foyer.protocol.tr
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
@@ -113,8 +115,8 @@ object RedditWallpaper {
             if (photos.isEmpty()) {
                 // Offline, blocked or nothing usable: keep what is shown, else any cached photo, else the gradient shows.
                 Log.w(TAG, "no images, retry in ${RETRY_MS / 60_000} min")
-                if (_status.value?.startsWith("Bild") != true) {
-                    _status.value = "Reddit liefert gerade nichts – Wikimedia-Fotos bis zum nächsten Versuch in ${RETRY_MS / 60_000} Min"
+                if (_status.value?.startsWith(tr("Bild", "Picture")) != true) {
+                    _status.value = tr("Reddit liefert gerade nichts – Wikimedia-Fotos bis zum nächsten Versuch in ${RETRY_MS / 60_000} Min", "Reddit returns nothing right now – Wikimedia photos until the next try in ${RETRY_MS / 60_000} min")
                 }
                 if (_current.value == null) _failed.value = true
                 delay(RETRY_MS)
@@ -129,7 +131,7 @@ object RedditWallpaper {
             }
             _current.value = shown.second
             _failed.value = false
-            _status.value = "Bild ${shown.first + 1} von ${photos.size}"
+            _status.value = tr("Bild ${shown.first + 1} von ${photos.size}", "Picture ${shown.first + 1} of ${photos.size}")
             val after = (shown.first + 1) % photos.size
             setPosition(settings.subreddit, after)
             next = downloadFrom(photos, after)
@@ -258,8 +260,8 @@ object RedditWallpaper {
                 }
                 if (code != HttpURLConnection.HTTP_OK) {
                     Log.w(TAG, "HTTP $code for ${conn.url.host}")
-                    if (code == 401 || code == 403) _status.value = "Reddit lehnt ab (HTTP $code) – App-Kennung prüfen"
-                    if (code == 404) _status.value = "Subreddit nicht gefunden"
+                    if (code == 401 || code == 403) _status.value = tr("Reddit lehnt ab (HTTP $code) – App-Kennung prüfen", "Reddit refuses (HTTP $code) – check the app ID")
+                    if (code == 404) _status.value = tr("Subreddit nicht gefunden", "Subreddit not found")
                     return false
                 }
                 if (conn.contentLengthLong > maxBytes) {

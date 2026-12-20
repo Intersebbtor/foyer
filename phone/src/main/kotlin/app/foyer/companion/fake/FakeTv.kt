@@ -1,5 +1,7 @@
 package app.foyer.companion.fake
 
+import app.foyer.protocol.tr
+
 import app.foyer.protocol.CodePairing
 import app.foyer.protocol.ErrorCode
 import app.foyer.protocol.ImageKind
@@ -61,7 +63,7 @@ object FakeTvWorld {
         "com.crunchyroll.crunchyroid" to "Crunchyroll", "com.valvesoftware.steamlink" to "Steam Link",
         "com.nvidia.geforcenow" to "GeForce NOW", "com.android.vending" to "Play Store",
         "com.nvidia.tegrazone3" to "NVIDIA Games", "com.google.android.apps.chromecast.app" to "Google Home",
-        "com.android.chrome" to "Chrome", "com.android.tv.settings" to "Einstellungen",
+        "com.android.chrome" to "Chrome", "com.android.tv.settings" to tr("Einstellungen", "Settings"),
         "com.nvidia.ota" to "SHIELD Update",
     ).map { (pkg, label) ->
         val system = pkg.startsWith("com.android.") && pkg != "com.android.chrome" || pkg.startsWith("com.nvidia.ota")
@@ -71,13 +73,13 @@ object FakeTvWorld {
     @Volatile var config: LauncherConfig = LauncherConfig(
         revision = 12,
         rows = listOf(
-            RowConfig("favorites", "Favoriten", RowKind.FAVORITES, listOf(
+            RowConfig("favorites", tr("Favoriten", "Favorites"), RowKind.FAVORITES, listOf(
                 "com.google.android.youtube.tv", "com.netflix.ninja", "com.plexapp.android", "com.spotify.tv.android", "org.xbmc.kodi")),
-            RowConfig("content", "Weiterschauen", RowKind.CONTENT),
+            RowConfig("content", tr("Weiterschauen", "Continue watching"), RowKind.CONTENT),
             RowConfig("cat-3", "Streaming", RowKind.CATEGORY, listOf(
                 "com.disney.disneyplus", "com.amazon.amazonvideo.livingroom", "com.apple.atve.androidtv.appletv", "com.cbs.ca")),
-            RowConfig("cat-4", "Mediatheken", RowKind.CATEGORY, listOf("de.swr.ard.mediathek", "com.zdf.android.mediathek", "de.prosiebensat1digital.joyn")),
-            RowConfig("all", "Alle Apps", RowKind.ALL_APPS),
+            RowConfig("cat-4", tr("Mediatheken", "Media libraries"), RowKind.CATEGORY, listOf("de.swr.ard.mediathek", "com.zdf.android.mediathek", "de.prosiebensat1digital.joyn")),
+            RowConfig("all", tr("Alle Apps", "All apps"), RowKind.ALL_APPS),
         ),
         hiddenPackages = setOf("com.android.vending", "com.nvidia.ota", "com.google.android.apps.chromecast.app"),
         wallpaper = WallpaperConfig(WallpaperKind.GRADIENT, "dusk"),
@@ -111,7 +113,7 @@ object FakeTvWorld {
 
     suspend fun emitFocus(editable: Boolean) {
         events.emit(TvEvent.InputFocusChanged(
-            if (editable) InputFocus(true, "", "Suchen", 1) else InputFocus(false)))
+            if (editable) InputFocus(true, "", tr("Suchen", "Search"), 1) else InputFocus(false)))
     }
 
     suspend fun disconnect() { dropConnections.emit(Unit) }
@@ -121,21 +123,21 @@ class FakeTvConnector : TvConnector {
     override suspend fun pairWithQr(uri: PairingUri, deviceName: String): PairedTv {
         delay(900)
         FakeTvWorld.requireReachable(uri.host)
-        if (uri.secret == "EXPIRED") throw LinkException(ErrorCode.denied, "Kopplungsfenster abgelaufen")
+        if (uri.secret == "EXPIRED") throw LinkException(ErrorCode.denied, tr("Kopplungsfenster abgelaufen", "Pairing window expired"))
         return PairedTv(uri.tvName, uri.host, uri.port, uri.fingerprint)
     }
 
     override suspend fun startCodePairing(host: String, port: Int, code: String, deviceName: String): CodePairing {
         delay(700)
         FakeTvWorld.requireReachable(host)
-        if (code == "000000") throw LinkException(ErrorCode.denied, "Falscher Code")
+        if (code == "000000") throw LinkException(ErrorCode.denied, tr("Falscher Code", "Wrong code"))
         val check = FakeTvWorld.checkCodeFor(code)
         return object : CodePairing {
             override val checkCode = check
             override suspend fun awaitConfirmation(): PairedTv {
                 delay(5000)
-                if (code == "111111") throw LinkException(ErrorCode.denied, "Am Fernseher abgelehnt")
-                return PairedTv("Wohnzimmer", host, port, "FAKE-FP-" + host.replace('.', '-'))
+                if (code == "111111") throw LinkException(ErrorCode.denied, tr("Am Fernseher abgelehnt", "Declined on the TV"))
+                return PairedTv(tr("Wohnzimmer", "Living room"), host, port, "FAKE-FP-" + host.replace('.', '-'))
             }
         }
     }
@@ -154,7 +156,7 @@ class FakeTvSession(override val tv: PairedTv) : TvSession {
     override val events: SharedFlow<TvEvent> get() = FakeTvWorld.events
 
     init {
-        scope.launch { FakeTvWorld.dropConnections.collect { _state.value = SessionState.Disconnected("Verbindung getrennt (Demo)") } }
+        scope.launch { FakeTvWorld.dropConnections.collect { _state.value = SessionState.Disconnected(tr("Verbindung getrennt (Demo)", "Disconnected (demo)")) } }
         // The TV focuses a text field now and then, and leaves it again.
         scope.launch {
             delay(30_000)
@@ -220,7 +222,7 @@ class FakeTvSession(override val tv: PairedTv) : TvSession {
                 onProgress(sent)
                 delay(14) // about 4.5 MB/s
                 if ("fail" in name.lowercase() && size > 0 && sent * 2 >= size) {
-                    throw LinkException(ErrorCode.checksum, "Prüfsumme stimmt nicht")
+                    throw LinkException(ErrorCode.checksum, tr("Prüfsumme stimmt nicht", "Checksum mismatch"))
                 }
             }
         }
@@ -253,13 +255,13 @@ class FakeTvSession(override val tv: PairedTv) : TvSession {
     override suspend fun installFile(name: String) {
         latency()
         val file = FakeTvWorld.files.firstOrNull { it.name == name } ?: throw LinkException(ErrorCode.not_found, name)
-        if (!file.isApk) throw LinkException(ErrorCode.unsupported, "Keine APK")
+        if (!file.isApk) throw LinkException(ErrorCode.unsupported, tr("Keine APK", "Not an APK"))
         scope.launch {
             FakeTvWorld.events.emit(TvEvent.InstallStatusChanged(InstallStatus(name, InstallState.PENDING)))
             delay(2500)
             val bad = "bad" in name.lowercase()
             FakeTvWorld.events.emit(TvEvent.InstallStatusChanged(InstallStatus(
-                name, if (bad) InstallState.FAILURE else InstallState.SUCCESS, if (bad) "Paket ist beschädigt" else "")))
+                name, if (bad) InstallState.FAILURE else InstallState.SUCCESS, if (bad) tr("Paket ist beschädigt", "Package is damaged") else "")))
         }
     }
 

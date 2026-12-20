@@ -1,5 +1,7 @@
 package app.foyer.tv.home.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -26,12 +28,12 @@ fun Color.toHex(): String {
 
 /** Accent choices offered on the TV. First = default amber. */
 val AccentChoices = listOf(
-    "#F2A65A" to "Bernstein",
-    "#EE8A6F" to "Koralle",
+    "#F2A65A" to tr("Bernstein", "Amber"),
+    "#EE8A6F" to tr("Koralle", "Coral"),
     "#E59BB5" to "Rosé",
-    "#B5A2EC" to "Lavendel",
-    "#73B9CB" to "Meer",
-    "#9CC59A" to "Salbei",
+    "#B5A2EC" to tr("Lavendel", "Lavender"),
+    "#73B9CB" to tr("Meer", "Sea"),
+    "#9CC59A" to tr("Salbei", "Sage"),
     "#E8D9B5" to "Sand",
 )
 

@@ -1,5 +1,7 @@
 package app.foyer.protocol.model
 
+import app.foyer.protocol.tr
+
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -29,13 +31,15 @@ data class LauncherConfig(
     val onlinePosters: Boolean = true,
     /** Remote keys that open apps (single, double, long press). Handled by Foyer's accessibility service. */
     val keyBindings: List<KeyBinding> = emptyList(),
+    /** TV UI language. The phone app has its own setting. */
+    val language: app.foyer.protocol.AppLanguage = app.foyer.protocol.AppLanguage.SYSTEM,
 ) {
     companion object {
         fun defaultRows() = listOf(
-            RowConfig(id = "favorites", title = "Favoriten", kind = RowKind.FAVORITES),
+            RowConfig(id = "favorites", title = tr("Favoriten", "Favorites"), kind = RowKind.FAVORITES),
             RowConfig(id = "stremio", title = "Stremio", kind = RowKind.STREMIO),
-            RowConfig(id = "all", title = "Alle Apps", kind = RowKind.ALL_APPS),
-            RowConfig(id = "content", title = "Weiterschauen", kind = RowKind.CONTENT),
+            RowConfig(id = "all", title = tr("Alle Apps", "All apps"), kind = RowKind.ALL_APPS),
+            RowConfig(id = "content", title = tr("Weiterschauen", "Continue watching"), kind = RowKind.CONTENT),
         )
     }
 }
@@ -105,7 +109,7 @@ data class WallpaperConfig(
 
 /** Rules for wallpaper theme terms, shared by phone and TV. */
 object WallpaperThemes {
-    val DEFAULTS = listOf("Landschaft", "Berge", "Nordlicht")
+    val DEFAULTS get() = listOf(tr("Landschaft", "Landscape"), tr("Berge", "Mountains"), tr("Nordlicht", "Northern lights"))
     const val MAX_COUNT = 10
     const val MIN_LENGTH = 1
     const val MAX_LENGTH = 60

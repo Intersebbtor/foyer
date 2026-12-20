@@ -67,8 +67,10 @@ class PairingActivity : ComponentActivity() {
             return
         }
         setContent {
-            MaterialTheme(colorScheme = foyerColors()) {
-                PairingScreen(controller, startedAtMs = { startedAtMs })
+            app.foyer.tv.core.Localized {
+                MaterialTheme(colorScheme = foyerColors()) {
+                    PairingScreen(controller, startedAtMs = { startedAtMs })
+                }
             }
         }
     }

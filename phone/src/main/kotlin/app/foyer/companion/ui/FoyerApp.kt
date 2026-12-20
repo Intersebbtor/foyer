@@ -1,5 +1,7 @@
 package app.foyer.companion.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,10 +66,10 @@ fun FoyerApp(vm: AppViewModel) {
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (showNav) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    NavItem(Tab.Remote, "Fernbedienung", Icons.Rounded.SettingsRemote, tab, vm)
-                    NavItem(Tab.Files, "Dateien", Icons.Rounded.FolderOpen, tab, vm)
+                    NavItem(Tab.Remote, tr("Fernbedienung", "Remote"), Icons.Rounded.SettingsRemote, tab, vm)
+                    NavItem(Tab.Files, tr("Dateien", "Files"), Icons.Rounded.FolderOpen, tab, vm)
                     NavItem(Tab.Launcher, "Launcher", Icons.Rounded.Dashboard, tab, vm)
-                    NavItem(Tab.Devices, "Fernseher", Icons.Rounded.Tv, tab, vm)
+                    NavItem(Tab.Devices, tr("Fernseher", "TV"), Icons.Rounded.Tv, tab, vm)
                 }
             },
         ) { pad ->
@@ -107,12 +109,12 @@ private fun ConnectionBanner(conn: Conn, vm: AppViewModel) {
         is Conn.Connecting -> BannerRow(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
-            Text("Verbinde mit „${conn.tv.name}“ …", style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Verbinde mit „${conn.tv.name}“ …", "Connecting to \"${conn.tv.name}\" …"), style = MaterialTheme.typography.bodyMedium)
         }
         is Conn.Failed -> BannerRow(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) {
             Text(conn.message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            if (conn.repair) TextButton(vm::openPairing) { Text("Neu koppeln", color = MaterialTheme.colorScheme.onErrorContainer) }
-            else TextButton(vm::retryNow) { Text("Erneut", color = MaterialTheme.colorScheme.onErrorContainer) }
+            if (conn.repair) TextButton(vm::openPairing) { Text(tr("Neu koppeln", "Pair again"), color = MaterialTheme.colorScheme.onErrorContainer) }
+            else TextButton(vm::retryNow) { Text(tr("Erneut", "Retry"), color = MaterialTheme.colorScheme.onErrorContainer) }
         }
         else -> {}
     }

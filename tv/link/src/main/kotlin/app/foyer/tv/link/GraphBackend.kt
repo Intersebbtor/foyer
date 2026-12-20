@@ -1,5 +1,7 @@
 package app.foyer.tv.link
 
+import app.foyer.protocol.tr
+
 import android.content.Context
 import android.os.Build
 import android.os.Handler
@@ -151,7 +153,7 @@ internal class GraphBackend(private val context: Context, private val graph: Foy
             val request = extensionJson.decodeFromJsonElement(StremioLoginBody.serializer(), body)
             graph.stremio.login(request.email, request.password).fold(
                 onSuccess = { stremioStatus() },
-                onFailure = { extensionError(ErrorCode.denied, it.message ?: "Anmeldung bei Stremio fehlgeschlagen.") },
+                onFailure = { extensionError(ErrorCode.denied, it.message ?: tr("Anmeldung bei Stremio fehlgeschlagen.", "Stremio sign-in failed.")) },
             )
         }
         MessageType.STREMIO_LOGOUT -> {
@@ -161,7 +163,7 @@ internal class GraphBackend(private val context: Context, private val graph: Foy
         MessageType.STREMIO_OPEN -> {
             val request = extensionJson.decodeFromJsonElement(StremioOpenBody.serializer(), body)
             if (graph.stremio.openTarget(request.target)) ExtensionResponse(MessageType.OK)
-            else extensionError(ErrorCode.not_found, "Stremio konnte das nicht öffnen.")
+            else extensionError(ErrorCode.not_found, tr("Stremio konnte das nicht öffnen.", "Stremio could not open this."))
         }
         else -> null
     }

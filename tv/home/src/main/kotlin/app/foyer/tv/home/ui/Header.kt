@@ -1,5 +1,7 @@
 package app.foyer.tv.home.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +42,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN)
-private val DateFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
+private val DateFormat: DateTimeFormatter
+    get() = DateTimeFormatter.ofPattern(tr("EEEE, d. MMMM", "EEEE, MMMM d"), app.foyer.protocol.I18n.locale)
 
 /** Current time, re-read at every full minute. */
 @Composable

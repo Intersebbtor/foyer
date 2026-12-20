@@ -1,5 +1,7 @@
 package app.foyer.companion.data
 
+import app.foyer.protocol.tr
+
 import android.content.Context
 import android.os.Build
 import app.foyer.protocol.PairedTv
@@ -13,6 +15,7 @@ data class StoredState(
     val tvs: List<PairedTv> = emptyList(),
     /** Fingerprint of the TV to connect to on start. */
     val activeFingerprint: String? = null,
+    val language: app.foyer.protocol.AppLanguage = app.foyer.protocol.AppLanguage.SYSTEM,
 )
 
 /**
@@ -37,6 +40,6 @@ class CompanionStore(context: Context) {
     }
 
     companion object {
-        fun defaultDeviceName(): String = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Handy"
+        fun defaultDeviceName(): String = Build.MODEL?.takeIf { it.isNotBlank() } ?: tr("Handy", "Phone")
     }
 }

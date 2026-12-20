@@ -8,6 +8,6 @@ import androidx.activity.compose.setContent
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { SettingsScreen(onClose = ::finish) }
+        setContent { app.foyer.tv.core.Localized { SettingsScreen(onClose = ::finish) } }
     }
 }

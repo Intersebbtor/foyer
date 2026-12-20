@@ -20,6 +20,8 @@ import java.io.InputStream
  */
 interface TvSession : AutoCloseable {
     val tv: PairedTv
+    /** Foyer version on the TV, from the hello reply ("" if unknown). */
+    val tvAppVersion: String get() = ""
     val state: StateFlow<SessionState>
     val events: SharedFlow<TvEvent>
 

@@ -1,5 +1,7 @@
 package app.foyer.companion.stremio
 
+import app.foyer.protocol.tr
+
 import app.foyer.protocol.LinkException
 import app.foyer.protocol.TvSession
 
@@ -19,13 +21,13 @@ object StremioShareHandler {
         } catch (e: LinkException) {
             Result.Failed(
                 when (e.code.name) {
-                    "not_found" -> "Stremio ist auf dem Fernseher nicht installiert oder kennt den Titel nicht."
-                    "unsupported" -> "Dieser Fernseher unterstützt Stremio noch nicht."
-                    else -> "Der Titel konnte nicht an den Fernseher gesendet werden."
+                    "not_found" -> tr("Stremio ist auf dem Fernseher nicht installiert oder kennt den Titel nicht.", "Stremio is not installed on the TV or does not know this title.")
+                    "unsupported" -> tr("Dieser Fernseher unterstützt Stremio noch nicht.", "This TV does not support Stremio yet.")
+                    else -> tr("Der Titel konnte nicht an den Fernseher gesendet werden.", "The title could not be sent to the TV.")
                 },
             )
         } catch (e: Exception) {
-            Result.Failed("Der Titel konnte nicht an den Fernseher gesendet werden.")
+            Result.Failed(tr("Der Titel konnte nicht an den Fernseher gesendet werden.", "The title could not be sent to the TV."))
         }
     }
 }

@@ -1,6 +1,11 @@
 package app.foyer.tv
 
 import android.app.Application
+import app.foyer.protocol.I18n
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import app.foyer.tv.channels.ChannelsModule
 import app.foyer.tv.core.FoyerGraph
 import app.foyer.tv.home.HomeModule
@@ -18,5 +23,8 @@ class FoyerApplication : Application() {
         ChannelsModule.install(FoyerGraph)
         StremioModule.install(FoyerGraph)
         LinkModule.install(FoyerGraph)
+        MainScope().launch {
+            FoyerGraph.configStore.config.map { it.language }.distinctUntilChanged().collect(I18n::apply)
+        }
     }
 }

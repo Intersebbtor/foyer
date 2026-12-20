@@ -1,5 +1,7 @@
 package app.foyer.tv.home.ui
 
+import app.foyer.protocol.tr
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -75,14 +77,14 @@ fun AppMenu(
                 val categories = config.rows.filter { it.kind == RowKind.CATEGORY }
                 val current = ConfigOps.categoryOf(config, pkg)?.id
                 Triple(
-                    "In Kategorie verschieben",
+                    tr("In Kategorie verschieben", "Move to category"),
                     app.label,
                     categories.map { cat ->
                         MenuAction(cat.title, if (cat.id == current) "aktuell" else null) {
                             edit { ConfigOps.moveToCategory(it, pkg, cat.id) }
                             onDismiss()
                         }
-                    } + MenuAction("Neue Kategorie", "wird am Ende angelegt") {
+                    } + MenuAction(tr("Neue Kategorie", "New category"), tr("wird am Ende angelegt", "is created at the end")) {
                         edit { c ->
                             val (withRow, id) = ConfigOps.createCategory(c)
                             ConfigOps.moveToCategory(withRow, pkg, id)
@@ -92,23 +94,23 @@ fun AppMenu(
                 )
             } else {
                 val list = ArrayList<MenuAction>()
-                list += MenuAction("Öffnen") { FoyerGraph.appCatalog.launch(pkg); onDismiss() }
+                list += MenuAction(tr("Öffnen", "Open")) { FoyerGraph.appCatalog.launch(pkg); onDismiss() }
                 if (ConfigOps.isFavorite(config, pkg)) {
-                    list += MenuAction("Aus Favoriten entfernen") { edit { ConfigOps.removeFavorite(it, pkg) }; onDismiss() }
+                    list += MenuAction(tr("Aus Favoriten entfernen", "Remove from favorites")) { edit { ConfigOps.removeFavorite(it, pkg) }; onDismiss() }
                 } else {
-                    list += MenuAction("Zu Favoriten hinzufügen") { edit { ConfigOps.addFavorite(it, pkg) }; onDismiss() }
+                    list += MenuAction(tr("Zu Favoriten hinzufügen", "Add to favorites")) { edit { ConfigOps.addFavorite(it, pkg) }; onDismiss() }
                 }
-                list += MenuAction("In Kategorie verschieben …") { categoryPicker = true }
+                list += MenuAction(tr("In Kategorie verschieben …", "Move to category …")) { categoryPicker = true }
                 if (row.kind == RowKind.CATEGORY) {
-                    list += MenuAction("Aus „${row.title}“ entfernen") {
+                    list += MenuAction(tr("Aus „${row.title}“ entfernen", "Remove from \"${row.title}\"")) {
                         edit { ConfigOps.removeFromRow(it, row.configRowId, pkg) }; onDismiss()
                     }
                 }
                 if (row.reorderable && row.items.size > 1) {
-                    list += MenuAction("Verschieben", "mit ◀ ▶") { onStartMove(row.configRowId, pkg); onDismiss() }
+                    list += MenuAction(tr("Verschieben", "Move"), tr("mit ◀ ▶", "with ◀ ▶")) { onStartMove(row.configRowId, pkg); onDismiss() }
                 }
-                list += MenuAction("Reihe verschieben", "„${row.title}“ mit ▲ ▼") { onStartRowMove(row.configRowId); onDismiss() }
-                list += MenuAction("Ausblenden", "in den Einstellungen wieder einblenden") {
+                list += MenuAction(tr("Reihe verschieben", "Move row"), tr("„${row.title}“ mit ▲ ▼", "\"${row.title}\" with ▲ ▼")) { onStartRowMove(row.configRowId); onDismiss() }
+                list += MenuAction(tr("Ausblenden", "Hide"), tr("in den Einstellungen wieder einblenden", "show again in the settings")) {
                     edit { ConfigOps.setHidden(it, pkg, true) }; onDismiss()
                 }
                 list += MenuAction("App-Info") {
@@ -126,16 +128,16 @@ fun AppMenu(
         is MenuTarget.Content -> {
             val item = target.item
             val list = ArrayList<MenuAction>()
-            list += MenuAction("Öffnen") { openContent(target.row, item); onDismiss() }
+            list += MenuAction(tr("Öffnen", "Open")) { openContent(target.row, item); onDismiss() }
             if (item.packageName.isNotEmpty()) {
-                list += MenuAction("Diese Zeilen ausblenden", "pro App, in den Einstellungen änderbar") {
+                list += MenuAction(tr("Diese Zeilen ausblenden", "Hide these rows"), tr("pro App, in den Einstellungen änderbar", "per app, can be changed in the settings")) {
                     edit { ConfigOps.setContentShown(it, item.packageName, false) }; onDismiss()
                 }
             }
             val r = target.row
             list += MenuAction(
-                "Reihe verschieben",
-                if (r.kind == RowKind.CONTENT) "alle App-Inhalts-Reihen zusammen, mit ▲ ▼" else "„${r.title}“ mit ▲ ▼",
+                tr("Reihe verschieben", "Move row"),
+                if (r.kind == RowKind.CONTENT) tr("alle App-Inhalts-Reihen zusammen, mit ▲ ▼", "all app content rows together, with ▲ ▼") else tr("„${r.title}“ mit ▲ ▼", "\"${r.title}\" with ▲ ▼"),
             ) { onStartRowMove(r.configRowId); onDismiss() }
             Triple(item.title, target.row.title, list)
         }

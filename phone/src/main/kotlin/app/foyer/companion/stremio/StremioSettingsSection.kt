@@ -1,5 +1,7 @@
 package app.foyer.companion.stremio
 
+import app.foyer.protocol.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,9 +44,9 @@ fun StremioSettingsSection(session: TvSession, modifier: Modifier = Modifier) {
         try {
             info = block()
         } catch (e: LinkException) {
-            error = if (e.code.name == "denied") "E-Mail oder Passwort falsch." else "Der Fernseher meldet einen Fehler. Bitte erneut versuchen."
+            error = if (e.code.name == "denied") tr("E-Mail oder Passwort falsch.", "Wrong email or password.") else tr("Der Fernseher meldet einen Fehler. Bitte erneut versuchen.", "The TV reports an error. Please try again.")
         } catch (e: Exception) {
-            error = "Der Fernseher ist nicht erreichbar."
+            error = tr("Der Fernseher ist nicht erreichbar.", "The TV is not reachable.")
         } finally {
             busy = false
         }
@@ -56,23 +58,23 @@ fun StremioSettingsSection(session: TvSession, modifier: Modifier = Modifier) {
         Text("Stremio", style = MaterialTheme.typography.titleMedium)
         val i = info
         when {
-            i == null -> Text(if (busy) "Lade Status …" else "Status unbekannt.")
-            !i.installed -> Text("Stremio ist auf dem Fernseher nicht installiert.")
+            i == null -> Text(if (busy) tr("Lade Status …", "Loading status …") else tr("Status unbekannt.", "Status unknown."))
+            !i.installed -> Text(tr("Stremio ist auf dem Fernseher nicht installiert.", "Stremio is not installed on the TV."))
             i.accountLinked -> {
-                Text("Konto verknüpft" + (i.accountEmail?.let { ": $it" } ?: "") + ".")
+                Text(tr("Konto verknüpft", "Account linked") + (i.accountEmail?.let { ": $it" } ?: "") + ".")
                 OutlinedButton(onClick = { scope.launch { run { session.stremioLogout() } } }, enabled = !busy) {
-                    Text("Konto trennen")
+                    Text(tr("Konto trennen", "Unlink account"))
                 }
             }
             else -> {
-                Text("Ohne Konto zeigt Foyer nur den lokalen Verlauf der Stremio-App.")
+                Text(tr("Ohne Konto zeigt Foyer nur den lokalen Verlauf der Stremio-App.", "Without an account, Foyer only shows the Stremio app's local history."))
                 OutlinedTextField(
                     value = email, onValueChange = { email = it }, label = { Text("E-Mail") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 )
                 OutlinedTextField(
-                    value = password, onValueChange = { password = it }, label = { Text("Passwort") },
+                    value = password, onValueChange = { password = it }, label = { Text(tr("Passwort", "Password")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -86,7 +88,7 @@ fun StremioSettingsSection(session: TvSession, modifier: Modifier = Modifier) {
                             password = ""
                             scope.launch { run { session.stremioLogin(e, p) } }
                         },
-                    ) { Text("Verknüpfen") }
+                    ) { Text(tr("Verknüpfen", "Link")) }
                 }
             }
         }

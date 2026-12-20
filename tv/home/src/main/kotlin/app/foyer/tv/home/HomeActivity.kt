@@ -1,5 +1,7 @@
 package app.foyer.tv.home
 
+import app.foyer.protocol.tr
+
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -17,16 +19,16 @@ class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
+        setContent { app.foyer.tv.core.Localized {
             BackHandler { state.requestReset() }
             HomeScreen(
                 state = state,
                 onOpenSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
                 onLaunchFailed = { label ->
-                    Toast.makeText(this, "„$label“ lässt sich nicht öffnen.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, tr("„$label“ lässt sich nicht öffnen.", "\"$label\" cannot be opened."), Toast.LENGTH_SHORT).show()
                 },
             )
-        }
+        } }
         if (savedInstanceState == null && !HomeModule.prefs.onboardingDone) {
             startActivity(Intent(this, OnboardingActivity::class.java))
         }

@@ -1,5 +1,7 @@
 package app.foyer.tv.home.data
 
+import app.foyer.protocol.tr
+
 import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.RowConfig
 import app.foyer.protocol.model.RowKind
@@ -14,7 +16,7 @@ object ConfigOps {
     fun addFavorite(c: LauncherConfig, pkg: String): LauncherConfig {
         val fav = c.rows.firstOrNull { it.kind == RowKind.FAVORITES }
         if (fav == null) {
-            val row = RowConfig(id = "favorites", title = "Favoriten", kind = RowKind.FAVORITES, packages = listOf(pkg))
+            val row = RowConfig(id = "favorites", title = tr("Favoriten", "Favorites"), kind = RowKind.FAVORITES, packages = listOf(pkg))
             return c.copy(rows = listOf(row) + c.rows)
         }
         if (pkg in fav.packages) return c
@@ -43,8 +45,8 @@ object ConfigOps {
     fun nextCategoryTitle(c: LauncherConfig): String {
         val titles = c.rows.map { it.title }.toSet()
         var n = 1
-        while ("Kategorie $n" in titles) n++
-        return "Kategorie $n"
+        while (tr("Kategorie $n", "Category $n") in titles) n++
+        return tr("Kategorie $n", "Category $n")
     }
 
     /** Adds a category in front of "all apps". Returns the new config and the row id. */

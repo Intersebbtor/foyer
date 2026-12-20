@@ -1,5 +1,7 @@
 package app.foyer.tv.stremio
 
+import app.foyer.protocol.tr
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -128,16 +130,16 @@ class StremioApi(private val http: StremioHttp) {
         val m = message?.lowercase().orEmpty()
         return when {
             loginErrors && ("passphrase" in m || "password" in m || "not found" in m || "credentials" in m) ->
-                "E-Mail oder Passwort falsch."
+                tr("E-Mail oder Passwort falsch.", "Wrong email or password.")
             "session" in m || "auth" in m -> MSG_SESSION
-            else -> "Stremio meldet einen Fehler" + if (message.isNullOrBlank()) "." else ": $message"
+            else -> tr("Stremio meldet einen Fehler", "Stremio reports an error") + if (message.isNullOrBlank()) "." else ": $message"
         }
     }
 
     companion object {
-        const val MSG_NETWORK = "Stremio ist nicht erreichbar. Internetverbindung prüfen."
-        const val MSG_BAD_RESPONSE = "Stremio hat unerwartet geantwortet. Die inoffizielle Schnittstelle hat sich vermutlich geändert."
-        const val MSG_SESSION = "Stremio-Anmeldung abgelaufen. Konto neu verknüpfen."
+        val MSG_NETWORK: String get() = tr("Stremio ist nicht erreichbar. Internetverbindung prüfen.", "Stremio is not reachable. Check the internet connection.")
+        val MSG_BAD_RESPONSE: String get() = tr("Stremio hat unerwartet geantwortet. Die inoffizielle Schnittstelle hat sich vermutlich geändert.", "Stremio answered unexpectedly. Its unofficial API has probably changed.")
+        val MSG_SESSION: String get() = tr("Stremio-Anmeldung abgelaufen. Konto neu verknüpfen.", "Stremio sign-in expired. Link the account again.")
     }
 }
 

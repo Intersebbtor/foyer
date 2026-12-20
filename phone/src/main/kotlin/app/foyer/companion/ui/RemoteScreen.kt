@@ -1,5 +1,7 @@
 package app.foyer.companion.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -103,7 +105,7 @@ fun RemoteScreen(vm: AppViewModel) {
     fun key(k: RemoteKey) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.sendKey(k) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        ScreenTitle("Fernbedienung", Modifier.padding(horizontal = 0.dp))
+        ScreenTitle(tr("Fernbedienung", "Remote"), Modifier.padding(horizontal = 0.dp))
 
         Touchpad(
             enabled = enabled,
@@ -119,7 +121,7 @@ fun RemoteScreen(vm: AppViewModel) {
 
         AnimatedVisibility(keyboardOpen, enter = expandVertically(), exit = shrinkVertically()) {
             Column {
-                val hint = focus?.focus?.hint?.takeIf { it.isNotBlank() } ?: "Text für den Fernseher"
+                val hint = focus?.focus?.hint?.takeIf { it.isNotBlank() } ?: tr("Text für den Fernseher", "Text for the TV")
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = field,
@@ -136,7 +138,7 @@ fun RemoteScreen(vm: AppViewModel) {
                         keyboardActions = KeyboardActions(onSend = { vm.submitText(field.text) }),
                     )
                     FilledIconButton({ vm.submitText(field.text) }, Modifier.size(52.dp)) {
-                        Icon(Icons.Rounded.Send, "Senden")
+                        Icon(Icons.Rounded.Send, tr("Senden", "Send"))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -145,13 +147,13 @@ fun RemoteScreen(vm: AppViewModel) {
 
         // Quick keys
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            PillKey(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück", enabled) { key(RemoteKey.BACK) }
+            PillKey(Icons.AutoMirrored.Rounded.ArrowBack, tr("Zurück", "Back"), enabled) { key(RemoteKey.BACK) }
             PillKey(Icons.Rounded.Home, "Home", enabled) { key(RemoteKey.HOME) }
-            PillKey(Icons.Rounded.Keyboard, "Tastatur", true, selected = keyboardOpen) {
+            PillKey(Icons.Rounded.Keyboard, tr("Tastatur", "Keyboard"), true, selected = keyboardOpen) {
                 keyboardOpen = !keyboardOpen
                 if (!keyboardOpen) keyboard?.hide()
             }
-            PillKey(Icons.Rounded.PlayArrow, "Wiedergabe", enabled) { key(RemoteKey.PLAY_PAUSE) }
+            PillKey(Icons.Rounded.PlayArrow, tr("Wiedergabe", "Play"), enabled) { key(RemoteKey.PLAY_PAUSE) }
         }
         Spacer(Modifier.height(12.dp))
 
@@ -186,10 +188,10 @@ private fun PillKey(icon: ImageVector, label: String, enabled: Boolean, selected
 private fun DPad(enabled: Boolean, onKey: (RemoteKey) -> Unit) {
     val ring = MaterialTheme.colorScheme.surfaceContainerHigh
     Box(Modifier.size(250.dp).background(ring, CircleShape), contentAlignment = Alignment.Center) {
-        DPadArrow(Icons.Rounded.KeyboardArrowUp, "Hoch", enabled, Alignment.TopCenter) { onKey(RemoteKey.DPAD_UP) }
-        DPadArrow(Icons.Rounded.KeyboardArrowDown, "Runter", enabled, Alignment.BottomCenter) { onKey(RemoteKey.DPAD_DOWN) }
-        DPadArrow(Icons.Rounded.KeyboardArrowLeft, "Links", enabled, Alignment.CenterStart) { onKey(RemoteKey.DPAD_LEFT) }
-        DPadArrow(Icons.Rounded.KeyboardArrowRight, "Rechts", enabled, Alignment.CenterEnd) { onKey(RemoteKey.DPAD_RIGHT) }
+        DPadArrow(Icons.Rounded.KeyboardArrowUp, tr("Hoch", "Up"), enabled, Alignment.TopCenter) { onKey(RemoteKey.DPAD_UP) }
+        DPadArrow(Icons.Rounded.KeyboardArrowDown, tr("Runter", "Down"), enabled, Alignment.BottomCenter) { onKey(RemoteKey.DPAD_DOWN) }
+        DPadArrow(Icons.Rounded.KeyboardArrowLeft, tr("Links", "Left"), enabled, Alignment.CenterStart) { onKey(RemoteKey.DPAD_LEFT) }
+        DPadArrow(Icons.Rounded.KeyboardArrowRight, tr("Rechts", "Right"), enabled, Alignment.CenterEnd) { onKey(RemoteKey.DPAD_RIGHT) }
         FilledIconButton({ onKey(RemoteKey.DPAD_CENTER) }, Modifier.size(100.dp), enabled = enabled) {
             Text("OK", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         }
@@ -209,11 +211,11 @@ private fun androidx.compose.foundation.layout.BoxScope.DPadArrow(
 private fun VolumeRocker(enabled: Boolean, onKey: (RemoteKey) -> Unit) {
     Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            IconButton({ onKey(RemoteKey.VOLUME_UP) }, Modifier.size(64.dp), enabled = enabled) { Icon(Icons.Rounded.Add, "Lauter") }
+            IconButton({ onKey(RemoteKey.VOLUME_UP) }, Modifier.size(64.dp), enabled = enabled) { Icon(Icons.Rounded.Add, tr("Lauter", "Volume up")) }
             IconButton({ onKey(RemoteKey.MUTE) }, Modifier.size(48.dp), enabled = enabled) {
-                Icon(Icons.AutoMirrored.Rounded.VolumeOff, "Stumm", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Rounded.VolumeOff, tr("Stumm", "Mute"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton({ onKey(RemoteKey.VOLUME_DOWN) }, Modifier.size(64.dp), enabled = enabled) { Icon(Icons.Rounded.Remove, "Leiser") }
+            IconButton({ onKey(RemoteKey.VOLUME_DOWN) }, Modifier.size(64.dp), enabled = enabled) { Icon(Icons.Rounded.Remove, tr("Leiser", "Volume down")) }
         }
     }
 }
@@ -277,8 +279,8 @@ private fun Touchpad(
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                if (enabled) "Touchpad\nWischen = Zeiger, Tippen = Klick,\nHalten = langer Klick, 2 Finger = Scrollen"
-                else "Nicht verbunden",
+                if (enabled) tr("Touchpad\nWischen = Zeiger, Tippen = Klick,\nHalten = langer Klick, 2 Finger = Scrollen", "Touchpad\nSwipe = pointer, tap = click,\nhold = long click, 2 fingers = scroll")
+                else tr("Nicht verbunden", "Not connected"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,

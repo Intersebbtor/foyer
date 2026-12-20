@@ -1,5 +1,7 @@
 package app.foyer.tv.stremio
 
+import app.foyer.protocol.tr
+
 import app.foyer.tv.core.ContentItem
 
 /** A Watch Next entry of the Stremio app, read from the TV provider. */
@@ -40,7 +42,7 @@ object StremioMapping {
         if (parts.size < 3) return null
         val s = parts[parts.size - 2].toIntOrNull() ?: return null
         val e = parts.last().toIntOrNull() ?: return null
-        return "Staffel $s, Folge $e"
+        return tr("Staffel $s, Folge $e", "Season $s, episode $e")
     }
 
     private fun aspect(shape: String?): Float = when (shape) {
@@ -64,7 +66,7 @@ object StremioMapping {
         id = "$ID_ACCOUNT$id",
         packageName = "",
         title = name,
-        subtitle = episodeLabel(videoId) ?: if (type == "movie") "Film" else if (type == "series") "Serie" else null,
+        subtitle = episodeLabel(videoId) ?: if (type == "movie") tr("Film", "Movie") else if (type == "series") tr("Serie", "Series") else null,
         posterUri = poster,
         aspectRatio = aspect(posterShape),
         progress = if (durationMs > 0) (timeOffsetMs.toFloat() / durationMs).coerceIn(0f, 1f) else null,
@@ -76,7 +78,7 @@ object StremioMapping {
         val season = e.seasonNumber?.takeIf { it.isNotBlank() }
         val episode = e.episodeNumber?.takeIf { it.isNotBlank() }
         val subtitle = when {
-            season != null && episode != null -> "Staffel $season, Folge $episode"
+            season != null && episode != null -> tr("Staffel $season, Folge $episode", "Season $season, episode $episode")
             else -> e.episodeTitle?.takeIf { it.isNotBlank() }
         }
         val meta = imdbIdIn(e.contentId, e.internalProviderId, e.intentUri)

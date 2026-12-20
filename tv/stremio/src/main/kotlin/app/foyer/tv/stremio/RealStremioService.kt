@@ -1,5 +1,7 @@
 package app.foyer.tv.stremio
 
+import app.foyer.protocol.tr
+
 import app.foyer.tv.core.ContentItem
 import app.foyer.tv.core.StremioService
 import app.foyer.tv.core.StremioStatus
@@ -76,9 +78,9 @@ class RealStremioService(
             when (val r = platform.readLocal(pkg)) {
                 is LocalResult.Ok -> local = r.entries
                 LocalResult.NoPermission -> if (error == null && account == null) {
-                    error = "Foyer darf den Stremio-Verlauf nicht lesen. Berechtigung am Computer erteilen: adb shell pm grant app.foyer.tv android.permission.READ_TV_LISTINGS"
+                    error = tr("Foyer darf den Stremio-Verlauf nicht lesen. Berechtigung am Computer erteilen: adb shell pm grant app.foyer.tv android.permission.READ_TV_LISTINGS", "Foyer may not read the Stremio history. Grant the permission from a computer: adb shell pm grant app.foyer.tv android.permission.READ_TV_LISTINGS")
                 }
-                is LocalResult.Failed -> if (error == null && account == null) error = "Der Stremio-Verlauf konnte nicht gelesen werden."
+                is LocalResult.Failed -> if (error == null && account == null) error = tr("Der Stremio-Verlauf konnte nicht gelesen werden.", "The Stremio history could not be read.")
             }
         }
 
@@ -107,7 +109,7 @@ class RealStremioService(
     }
 
     override suspend fun login(email: String, password: String): Result<Unit> {
-        if (email.isBlank() || password.isEmpty()) return Result.failure(StremioException("E-Mail und Passwort eingeben."))
+        if (email.isBlank() || password.isEmpty()) return Result.failure(StremioException(tr("E-Mail und Passwort eingeben.", "Enter email and password.")))
         return try {
             val r = api.login(email.trim(), password)
             store.save(StoredAccount(r.authKey, r.email ?: email.trim()))

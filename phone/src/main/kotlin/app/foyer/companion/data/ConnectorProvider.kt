@@ -1,5 +1,7 @@
 package app.foyer.companion.data
 
+import app.foyer.protocol.tr
+
 import android.content.Context
 import app.foyer.protocol.client.FoyerTvConnector
 import app.foyer.protocol.TvConnector
@@ -20,6 +22,6 @@ object ConnectorProvider {
     /** Extra TVs to list during discovery (demo TV for the fake). Empty with the real connector. */
     fun extraDiscovered(): Flow<List<DiscoveredTv>> = if (isFake) flow {
         kotlinx.coroutines.delay(1500)
-        emit(listOf(DiscoveredTv("Wohnzimmer (Demo)", "10.0.2.2", 47555, "FAKEFAKEFAKEFAKE")))
+        emit(listOf(DiscoveredTv(tr("Wohnzimmer (Demo)", "Living room (demo)"), "10.0.2.2", 47555, "FAKEFAKEFAKEFAKE")))
     } else flow { emit(emptyList()) }
 }

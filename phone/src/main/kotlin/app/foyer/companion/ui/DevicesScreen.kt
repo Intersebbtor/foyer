@@ -1,5 +1,7 @@
 package app.foyer.companion.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Button
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +58,7 @@ fun DevicesScreen(vm: AppViewModel) {
     val conn by vm.conn.collectAsState()
     val deviceName by vm.deviceName.collectAsState()
     val activeSession by vm.activeSession.collectAsState()
+    val tvUpdate by vm.tvUpdate.collectAsState()
     var confirmRemove by remember { mutableStateOf<PairedTv?>(null) }
     var editName by remember { mutableStateOf(false) }
 
@@ -62,7 +67,24 @@ fun DevicesScreen(vm: AppViewModel) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenTitle("Fernseher", Modifier.padding(horizontal = 0.dp)) }
+        item { ScreenTitle(tr("Fernseher", "TV"), Modifier.padding(horizontal = 0.dp)) }
+
+        if (activeSession != null) tvUpdate?.let { u ->
+            item(key = "tv-update") {
+                Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(tr("Update für den Fernseher", "Update for the TV"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Foyer ${u.from} → ${u.to}. Das Update steckt in dieser App und geht direkt an den Fernseher, ohne Internet.",
+                            "Foyer ${u.from} → ${u.to}. The update ships inside this app and goes straight to the TV, no internet needed."),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = vm::updateTv, enabled = !u.running) {
+                            Text(if (u.running) tr("Wird gesendet …", "Sending …") else tr("Fernseher aktualisieren", "Update TV"))
+                        }
+                    }
+                }
+            }
+        }
 
         activeSession?.let { live ->
             item(key = "stremio") { app.foyer.companion.stremio.StremioSettingsSection(live) }
@@ -74,9 +96,9 @@ fun DevicesScreen(vm: AppViewModel) {
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Rounded.Tv, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text("Noch kein Fernseher gekoppelt", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Noch kein Fernseher gekoppelt", "No TV paired yet"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Öffne am Fernseher in Foyer „Mit Handy koppeln“ und scanne den QR-Code mit der Kamera-App.",
+                            tr("Öffne am Fernseher in Foyer „Mit Handy koppeln“ und scanne den QR-Code mit der Kamera-App.", "On the TV, open \"Pair with phone\" in Foyer and scan the QR code with your camera app."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -92,46 +114,67 @@ fun DevicesScreen(vm: AppViewModel) {
         }
 
         item {
-            PrimaryButton("Neuen Fernseher koppeln", vm::openPairing)
+            PrimaryButton(tr("Neuen Fernseher koppeln", "Pair a new TV"), vm::openPairing)
         }
 
-        item { Spacer(Modifier.height(8.dp)); SectionLabel("Dieses Handy") }
+        item { Spacer(Modifier.height(8.dp)); SectionLabel(tr("Dieses Handy", "This phone")) }
         item {
             Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Gerätename", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Gerätename", "Device name"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(deviceName, style = MaterialTheme.typography.bodyLarge)
                     }
-                    TextButton({ editName = true }) { Text("Ändern") }
+                    TextButton({ editName = true }) { Text(tr("Ändern", "Change")) }
                 }
             }
         }
         item {
             Text(
-                "So heißt dieses Handy auf dem Fernseher. Alles bleibt im Heimnetz, es gibt kein Konto und keine Cloud.",
+                tr("So heißt dieses Handy auf dem Fernseher. Alles bleibt im Heimnetz, es gibt kein Konto und keine Cloud.", "This is the phone's name on the TV. Everything stays in your home network: no account, no cloud."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
 
+        item {
+            val language by vm.language.collectAsState()
+            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Sprache dieser App", "Language of this app"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            app.foyer.protocol.AppLanguage.SYSTEM to tr("Wie Handy", "Like phone"),
+                            app.foyer.protocol.AppLanguage.DE to "Deutsch",
+                            app.foyer.protocol.AppLanguage.EN to "English",
+                        ).forEach { (value, label) ->
+                            FilterChip(selected = language == value, onClick = { vm.setLanguage(value) }, label = { Text(label) })
+                        }
+                    }
+                    Text(tr("Die Sprache am Fernseher stellst du dort ein: Einstellungen → Darstellung.", "Set the TV's language on the TV: Settings → Appearance."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
         if (ConnectorProvider.isFake) {
-            item { Spacer(Modifier.height(8.dp)); SectionLabel("Demo (Fake-Fernseher)") }
+            item { Spacer(Modifier.height(8.dp)); SectionLabel(tr("Demo (Fake-Fernseher)", "Demo (fake TV)")) }
             item {
                 Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton({ vm.demoFocus(true) }, Modifier.weight(1f)) { Text("Textfeld ein") }
-                            OutlinedButton({ vm.demoFocus(false) }, Modifier.weight(1f)) { Text("Textfeld aus") }
+                            OutlinedButton({ vm.demoFocus(true) }, Modifier.weight(1f)) { Text(tr("Textfeld ein", "Text field on")) }
+                            OutlinedButton({ vm.demoFocus(false) }, Modifier.weight(1f)) { Text(tr("Textfeld aus", "Text field off")) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(vm::demoConflict, Modifier.weight(1f)) { Text("Konflikt") }
-                            OutlinedButton(vm::demoDisconnect, Modifier.weight(1f)) { Text("Trennen") }
+                            OutlinedButton(vm::demoConflict, Modifier.weight(1f)) { Text(tr("Konflikt", "Conflict")) }
+                            OutlinedButton(vm::demoDisconnect, Modifier.weight(1f)) { Text(tr("Trennen", "Disconnect")) }
                         }
                         Text(
-                            "Fehlerfälle beim Koppeln: Code 000000 falsch, 111111 abgelehnt, IP 192.0.2.1 nicht erreichbar.",
+                            tr("Fehlerfälle beim Koppeln: Code 000000 falsch, 111111 abgelehnt, IP 192.0.2.1 nicht erreichbar.", "Pairing error cases: code 000000 wrong, 111111 declined, IP 192.0.2.1 unreachable."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(4.dp),
                         )
@@ -145,23 +188,23 @@ fun DevicesScreen(vm: AppViewModel) {
     confirmRemove?.let { tv ->
         AlertDialog(
             onDismissRequest = { confirmRemove = null },
-            title = { Text("„${tv.name}“ entfernen?") },
-            text = { Text("Dieses Handy wird nicht mehr automatisch verbunden. Zum erneuten Verbinden musst du neu koppeln.") },
-            confirmButton = { TextButton({ vm.removeTv(tv); confirmRemove = null }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ confirmRemove = null }) { Text("Abbrechen") } },
+            title = { Text(tr("„${tv.name}“ entfernen?", "Remove \"${tv.name}\"?")) },
+            text = { Text(tr("Dieses Handy wird nicht mehr automatisch verbunden. Zum erneuten Verbinden musst du neu koppeln.", "This phone will no longer connect automatically. To connect again, you need to pair again.")) },
+            confirmButton = { TextButton({ vm.removeTv(tv); confirmRemove = null }) { Text(tr("Entfernen", "Remove"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ confirmRemove = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
     if (editName) {
         var text by remember { mutableStateOf(deviceName) }
         AlertDialog(
             onDismissRequest = { editName = false },
-            title = { Text("Gerätename") },
+            title = { Text(tr("Gerätename", "Device name")) },
             text = {
                 OutlinedTextField(text, { text = it.take(40) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
             },
-            confirmButton = { TextButton({ vm.setDeviceName(text); editName = false }) { Text("Speichern") } },
-            dismissButton = { TextButton({ editName = false }) { Text("Abbrechen") } },
+            confirmButton = { TextButton({ vm.setDeviceName(text); editName = false }) { Text(tr("Speichern", "Save")) } },
+            dismissButton = { TextButton({ editName = false }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
 }
@@ -169,10 +212,10 @@ fun DevicesScreen(vm: AppViewModel) {
 @Composable
 private fun TvCard(tv: PairedTv, isActive: Boolean, conn: Conn?, onConnect: () -> Unit, onRemove: () -> Unit, onRetry: () -> Unit) {
     val (statusText, statusColor) = when (conn) {
-        is Conn.Connected -> "Verbunden" to Color(0xFF6FCF97)
-        is Conn.Connecting -> "Verbinde …" to MaterialTheme.colorScheme.primary
-        is Conn.Failed -> (if (conn.repair) "Neu koppeln nötig" else "Nicht erreichbar") to MaterialTheme.colorScheme.error
-        else -> "Nicht verbunden" to MaterialTheme.colorScheme.onSurfaceVariant
+        is Conn.Connected -> tr("Verbunden", "Connected") to Color(0xFF6FCF97)
+        is Conn.Connecting -> tr("Verbinde …", "Connecting …") to MaterialTheme.colorScheme.primary
+        is Conn.Failed -> (if (conn.repair) tr("Neu koppeln nötig", "Needs pairing again") else tr("Nicht erreichbar", "Not reachable")) to MaterialTheme.colorScheme.error
+        else -> tr("Nicht verbunden", "Not connected") to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(
         Modifier.fillMaxWidth(),
@@ -189,7 +232,7 @@ private fun TvCard(tv: PairedTv, isActive: Boolean, conn: Conn?, onConnect: () -
                     Text(tv.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("${tv.host}:${tv.port}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onRemove) { Icon(Icons.Rounded.DeleteOutline, "Entfernen", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                IconButton(onRemove) { Icon(Icons.Rounded.DeleteOutline, tr("Entfernen", "Remove"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Spacer(Modifier.height(8.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -197,8 +240,8 @@ private fun TvCard(tv: PairedTv, isActive: Boolean, conn: Conn?, onConnect: () -
                 Box(Modifier.size(8.dp).background(statusColor, CircleShape))
                 Spacer(Modifier.width(8.dp))
                 Text(statusText, color = statusColor, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                if (!isActive) TextButton(onConnect) { Text("Verbinden") }
-                else if (conn is Conn.Failed && !conn.repair) TextButton(onRetry) { Text("Erneut versuchen") }
+                if (!isActive) TextButton(onConnect) { Text(tr("Verbinden", "Connect")) }
+                else if (conn is Conn.Failed && !conn.repair) TextButton(onRetry) { Text(tr("Erneut versuchen", "Try again")) }
             }
         }
     }

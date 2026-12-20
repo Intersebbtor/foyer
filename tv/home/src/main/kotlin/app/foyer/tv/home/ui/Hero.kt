@@ -1,5 +1,7 @@
 package app.foyer.tv.home.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -197,9 +199,9 @@ fun HeroText(state: HomeState, modifier: Modifier = Modifier) {
 
 private fun heroLines(t: HeroTarget, moving: Boolean): Pair<String, String?> = when (t) {
     is HeroTarget.App -> t.app.label to when {
-        moving -> "Mit ◀ ▶ verschieben · OK oder Zurück zum Abschließen"
-        !t.app.isTvApp -> "Nicht für TV optimiert · OK halten für Optionen"
-        else -> "${t.rowTitle} · OK halten für Optionen"
+        moving -> tr("Mit ◀ ▶ verschieben · OK oder Zurück zum Abschließen", "Move with ◀ ▶ · OK or Back to finish")
+        !t.app.isTvApp -> tr("Nicht für TV optimiert · OK halten für Optionen", "Not optimized for TV · hold OK for options")
+        else -> tr("${t.rowTitle} · OK halten für Optionen", "${t.rowTitle} · hold OK for options")
     }
     is HeroTarget.Content -> t.item.title to listOfNotNull(t.item.subtitle, t.rowTitle.takeIf { t.item.subtitle == null })
         .joinToString(" · ").ifEmpty { null }

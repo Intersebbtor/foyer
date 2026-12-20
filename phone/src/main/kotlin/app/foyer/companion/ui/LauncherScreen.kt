@@ -1,5 +1,7 @@
 package app.foyer.companion.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -115,16 +117,16 @@ fun LauncherScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
         ScreenTitle("Launcher")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            listOf("Reihen & Apps", "Aussehen").forEachIndexed { i, label ->
+            listOf(tr("Reihen & Apps", "Rows & apps"), tr("Aussehen", "Look")).forEachIndexed { i, label ->
                 SegmentedButton(section == i, { section = i }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
             }
         }
         Spacer(Modifier.height(8.dp))
         val cfg = config
         when {
-            cfg == null && conn is Conn.Connected -> BusyBox("Lade Einstellungen vom Fernseher …")
+            cfg == null && conn is Conn.Connected -> BusyBox(tr("Lade Einstellungen vom Fernseher …", "Loading settings from the TV …"))
             cfg == null -> Column(Modifier.padding(16.dp)) {
-                ErrorCard("Nicht mit dem Fernseher verbunden. Die Launcher-Einstellungen erscheinen, sobald die Verbindung steht.")
+                ErrorCard(tr("Nicht mit dem Fernseher verbunden. Die Launcher-Einstellungen erscheinen, sobald die Verbindung steht.", "Not connected to the TV. The launcher settings appear once the connection is up."))
             }
             section == 0 -> RowsEditor(vm, cfg, apps)
             else -> AppearanceEditor(vm, cfg, apps)
@@ -252,7 +254,7 @@ private fun RowsEditor(vm: AppViewModel, config: LauncherConfig, apps: List<AppI
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Halte eine App gedrückt und ziehe sie in eine Reihe. Tippen öffnet weitere Aktionen.",
+                tr("Halte eine App gedrückt und ziehe sie in eine Reihe. Tippen öffnet weitere Aktionen.", "Long-press an app and drag it into a row. Tap for more actions."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
@@ -270,12 +272,12 @@ private fun RowsEditor(vm: AppViewModel, config: LauncherConfig, apps: List<AppI
                 )
             }
             OutlinedButton({ addingRow = true }, Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
-                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Reihe hinzufügen")
+                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(tr("Reihe hinzufügen", "Add row"))
             }
 
             if (hidden.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                SectionLabel("Ausgeblendete Apps (${hidden.size})")
+                SectionLabel(tr("Ausgeblendete Apps (${hidden.size})", "Hidden apps (${hidden.size})"))
                 Card(
                     Modifier.fillMaxWidth().onGloballyPositioned { drag.rowCoords[HIDDEN_SECTION] = it },
                     shape = MaterialTheme.shapes.large,
@@ -304,7 +306,7 @@ private fun RowsEditor(vm: AppViewModel, config: LauncherConfig, apps: List<AppI
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Icon(Icons.Rounded.VisibilityOff, null)
                     Spacer(Modifier.width(10.dp))
-                    Text("Hierher ziehen zum Ausblenden", fontWeight = FontWeight.Medium)
+                    Text(tr("Hierher ziehen zum Ausblenden", "Drag here to hide"), fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -336,21 +338,21 @@ private fun RowsEditor(vm: AppViewModel, config: LauncherConfig, apps: List<AppI
 
     sheetApp?.let { app -> AppSheet(vm, config, app) { sheetApp = null } }
 
-    if (addingRow) TitleDialog("Neue Reihe", "", "Anlegen", { addingRow = false }) { title ->
+    if (addingRow) TitleDialog(tr("Neue Reihe", "New row"), "", tr("Anlegen", "Create"), { addingRow = false }) { title ->
         addingRow = false; vm.editConfig { ConfigEditor.addCategory(it, title) }
     }
     renameRow?.let { row ->
-        TitleDialog("Reihe umbenennen", row.title, "Speichern", { renameRow = null }) { title ->
+        TitleDialog(tr("Reihe umbenennen", "Rename row"), row.title, tr("Speichern", "Save"), { renameRow = null }) { title ->
             renameRow = null; vm.editConfig { ConfigEditor.renameRow(it, row.id, title) }
         }
     }
     deleteRow?.let { row ->
         AlertDialog(
             onDismissRequest = { deleteRow = null },
-            title = { Text("Reihe „${row.title}“ löschen?") },
-            text = { Text("Die Apps bleiben erhalten und erscheinen wieder unter „Alle Apps“.") },
-            confirmButton = { TextButton({ deleteRow = null; vm.editConfig { ConfigEditor.deleteRow(it, row.id) } }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ deleteRow = null }) { Text("Abbrechen") } },
+            title = { Text(tr("Reihe „${row.title}“ löschen?", "Delete row \"${row.title}\"?")) },
+            text = { Text(tr("Die Apps bleiben erhalten und erscheinen wieder unter „Alle Apps“.", "The apps stay and appear under \"All apps\" again.")) },
+            confirmButton = { TextButton({ deleteRow = null; vm.editConfig { ConfigEditor.deleteRow(it, row.id) } }) { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deleteRow = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
 }
@@ -368,7 +370,7 @@ private fun TitleDialog(title: String, initial: String, confirm: String, onDismi
             )
         },
         confirmButton = { TextButton({ onConfirm(text) }, enabled = text.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Abbrechen", "Cancel")) } },
     )
 }
 
@@ -396,29 +398,29 @@ private fun RowCard(
                     Text(row.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
                         when (row.kind) {
-                            RowKind.FAVORITES -> "Große Kacheln ganz oben"
-                            RowKind.CATEGORY -> "Eigene Reihe"
-                            RowKind.ALL_APPS -> "Alle übrigen Apps"
+                            RowKind.FAVORITES -> tr("Große Kacheln ganz oben", "Large tiles at the top")
+                            RowKind.CATEGORY -> tr("Eigene Reihe", "Your own row")
+                            RowKind.ALL_APPS -> tr("Alle übrigen Apps", "All other apps")
                             RowKind.STREMIO -> "Stremio"
-                            else -> "Inhalte anderer Apps"
-                        } + if (row.visible) "" else " · ausgeblendet",
+                            else -> tr("Inhalte anderer Apps", "Content from other apps")
+                        } + if (row.visible) "" else tr(" · ausgeblendet", " · hidden"),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Box {
-                    IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "Reihe bearbeiten") }
+                    IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, tr("Reihe bearbeiten", "Edit row")) }
                     DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menu = false; onRename() })
-                        if (canMoveUp) DropdownMenuItem(text = { Text("Nach oben") }, onClick = { menu = false; vm.editConfig { ConfigEditor.moveRow(it, row.id, -1) } })
-                        if (canMoveDown) DropdownMenuItem(text = { Text("Nach unten") }, onClick = { menu = false; vm.editConfig { ConfigEditor.moveRow(it, row.id, 1) } })
+                        DropdownMenuItem(text = { Text(tr("Umbenennen", "Rename")) }, onClick = { menu = false; onRename() })
+                        if (canMoveUp) DropdownMenuItem(text = { Text(tr("Nach oben", "Move up")) }, onClick = { menu = false; vm.editConfig { ConfigEditor.moveRow(it, row.id, -1) } })
+                        if (canMoveDown) DropdownMenuItem(text = { Text(tr("Nach unten", "Move down")) }, onClick = { menu = false; vm.editConfig { ConfigEditor.moveRow(it, row.id, 1) } })
                         DropdownMenuItem(
-                            text = { Text(if (row.visible) "Am Fernseher ausblenden" else "Am Fernseher einblenden") },
+                            text = { Text(if (row.visible) tr("Am Fernseher ausblenden", "Hide on the TV") else tr("Am Fernseher einblenden", "Show on the TV")) },
                             leadingIcon = { Icon(if (row.visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, null) },
                             onClick = { menu = false; vm.editConfig { ConfigEditor.setRowVisible(it, row.id, !row.visible) } },
                         )
                         if (row.kind == RowKind.CATEGORY) {
                             HorizontalDivider()
-                            DropdownMenuItem(text = { Text("Löschen", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
+                            DropdownMenuItem(text = { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
                         }
                     }
                 }
@@ -426,15 +428,15 @@ private fun RowCard(
             Box(Modifier.padding(end = 12.dp).alpha(if (row.visible) 1f else 0.5f)) {
                 when {
                     row.kind == RowKind.STREMIO -> Text(
-                        "Zeigt deine Stremio-Titel zum Weiterschauen, groß als Bühne. Konto verknüpfen unter „Fernseher“.",
+                        tr("Zeigt deine Stremio-Titel zum Weiterschauen, groß als Bühne. Konto verknüpfen unter „Fernseher“.", "Shows your Stremio titles to continue watching, large. Link your account under \"TV\"."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     !(row.kind == RowKind.FAVORITES || row.kind == RowKind.CATEGORY || row.kind == RowKind.ALL_APPS) -> Text(
-                        "Zeigt „Weiterschauen“ und Empfehlungen anderer Apps. Pro App einstellbar unter „Aussehen“.",
+                        tr("Zeigt „Weiterschauen“ und Empfehlungen anderer Apps. Pro App einstellbar unter „Aussehen“.", "Shows \"continue watching\" and recommendations from other apps. Per app under \"Look\"."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     apps.isEmpty() -> Text(
-                        if (row.kind == RowKind.ALL_APPS) "Alle Apps sind bereits in Reihen einsortiert." else "Leer. Ziehe Apps hierher.",
+                        if (row.kind == RowKind.ALL_APPS) tr("Alle Apps sind bereits in Reihen einsortiert.", "All apps are already in rows.") else tr("Leer. Ziehe Apps hierher.", "Empty. Drag apps here."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
@@ -502,17 +504,17 @@ private fun AppSheet(vm: AppViewModel, config: LauncherConfig, app: AppInfo, onD
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            SheetAction("Auf dem Fernseher starten") { vm.launchApp(app.packageName); onDismiss() }
+            SheetAction(tr("Auf dem Fernseher starten", "Open on the TV")) { vm.launchApp(app.packageName); onDismiss() }
             targets.forEach { row ->
-                SheetAction("In „${row.title}“ verschieben") {
+                SheetAction(tr("In „${row.title}“ verschieben", "Move to \"${row.title}\"")) {
                     vm.editConfig { ConfigEditor.placeApp(it, app.packageName, row.id, Int.MAX_VALUE) }; onDismiss()
                 }
             }
-            if (placedIn != null) SheetAction("Aus „${placedIn.title}“ entfernen") {
+            if (placedIn != null) SheetAction(tr("Aus „${placedIn.title}“ entfernen", "Remove from \"${placedIn.title}\"")) {
                 vm.editConfig { ConfigEditor.placeApp(it, app.packageName, config.rows.first { r -> r.kind == RowKind.ALL_APPS }.id, 0) }; onDismiss()
             }
-            if (hidden) SheetAction("Wieder einblenden") { vm.editConfig { ConfigEditor.unhideApp(it, app.packageName) }; onDismiss() }
-            else SheetAction("Ausblenden", danger = true) { vm.editConfig { ConfigEditor.hideApp(it, app.packageName) }; onDismiss() }
+            if (hidden) SheetAction(tr("Wieder einblenden", "Show again")) { vm.editConfig { ConfigEditor.unhideApp(it, app.packageName) }; onDismiss() }
+            else SheetAction(tr("Ausblenden", "Hide"), danger = true) { vm.editConfig { ConfigEditor.hideApp(it, app.packageName) }; onDismiss() }
         }
     }
 }
@@ -534,17 +536,17 @@ private fun SheetAction(text: String, danger: Boolean = false, onClick: () -> Un
 private data class Preset(val id: String, val label: String, val colors: List<Color>)
 
 private val presets = listOf(
-    Preset("dusk", "Dämmerung", listOf(Color(0xFF1E1B4B), Color(0xFF7A3F6B), Color(0xFFE58F5E))),
-    Preset("ember", "Glut", listOf(Color(0xFF140807), Color(0xFF7A2A12), Color(0xFFE8742A))),
-    Preset("ocean", "Ozean", listOf(Color(0xFF04131F), Color(0xFF0B3C5D), Color(0xFF2A9DA8))),
-    Preset("graphite", "Graphit", listOf(Color(0xFF111214), Color(0xFF2B2E33), Color(0xFF50555C))),
+    Preset("dusk", tr("Dämmerung", "Twilight"), listOf(Color(0xFF1E1B4B), Color(0xFF7A3F6B), Color(0xFFE58F5E))),
+    Preset("ember", tr("Glut", "Ember"), listOf(Color(0xFF140807), Color(0xFF7A2A12), Color(0xFFE8742A))),
+    Preset("ocean", tr("Ozean", "Ocean"), listOf(Color(0xFF04131F), Color(0xFF0B3C5D), Color(0xFF2A9DA8))),
+    Preset("graphite", tr("Graphit", "Graphite"), listOf(Color(0xFF111214), Color(0xFF2B2E33), Color(0xFF50555C))),
 )
 
 private val accents = listOf("#F2A65A", "#EF6F5E", "#E879A6", "#9D8CFF", "#5AA9F2", "#5ED3A8")
 
 private fun parseColor(hex: String): Color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(FoyerColors.Accent)
 
-private val rotateChoices = listOf(15 to "15 Min", 60 to "1 Std", 360 to "6 Std", 1440 to "Täglich")
+private val rotateChoices get() = listOf(15 to tr("15 Min", "15 min"), 60 to tr("1 Std", "1 h"), 360 to tr("6 Std", "6 h"), 1440 to tr("Täglich", "Daily"))
 
 /** Draft edit callback: the picker passes changes to its draft, never straight to the TV. */
 private typealias DraftEdit = ((LauncherConfig) -> LauncherConfig) -> Unit
@@ -563,34 +565,34 @@ private fun CommonsEditor(config: LauncherConfig, edit: DraftEdit) {
     }
     val suggestions = ThemeSuggestions.filter(input, exclude = wp.themes)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Themen (${wp.themes.size}/${WallpaperThemes.MAX_COUNT})", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(tr("Themen (${wp.themes.size}/${WallpaperThemes.MAX_COUNT})", "Themes (${wp.themes.size}/${WallpaperThemes.MAX_COUNT})"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             wp.themes.forEach { theme ->
                 InputChip(
                     selected = false,
                     onClick = { edit { ConfigEditor.removeTheme(it, theme) } },
                     label = { Text(theme) },
-                    trailingIcon = { Icon(Icons.Rounded.Close, "Entfernen", Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Rounded.Close, tr("Entfernen", "Remove"), Modifier.size(18.dp)) },
                 )
             }
         }
         if (wp.themes.isEmpty()) {
-            Text("Ohne eigenes Thema nimmt der Fernseher Landschaft, Berge und Nordlicht.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+            Text(tr("Ohne eigenes Thema nimmt der Fernseher Landschaft, Berge und Nordlicht.", "Without your own themes, the TV uses landscape, mountains and northern lights."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                input, { input = it.take(WallpaperThemes.MAX_LENGTH) }, Modifier.weight(1f), singleLine = true, label = { Text("Thema hinzufügen, z. B. Nebel Wald") },
+                input, { input = it.take(WallpaperThemes.MAX_LENGTH) }, Modifier.weight(1f), singleLine = true, label = { Text(tr("Thema hinzufügen, z. B. Nebel Wald", "Add a theme, e.g. foggy forest")) },
                 isError = input.isNotBlank() && normalized == null,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { add() }),
             )
-            OutlinedButton({ add() }, enabled = canAdd) { Text("Hinzufügen") }
+            OutlinedButton({ add() }, enabled = canAdd) { Text(tr("Hinzufügen", "Add")) }
         }
-        if (full) Text("Maximal ${WallpaperThemes.MAX_COUNT} Themen. Entferne eins, um ein neues zu wählen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-        Text("Vorschläge", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+        if (full) Text(tr("Maximal ${WallpaperThemes.MAX_COUNT} Themen. Entferne eins, um ein neues zu wählen.", "At most ${WallpaperThemes.MAX_COUNT} themes. Remove one to pick a new one."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(tr("Vorschläge", "Suggestions"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
         Box(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
             if (suggestions.isEmpty()) {
-                Text("Kein Vorschlag passt. Mit „Hinzufügen“ suchst du nach deinem Begriff.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
+                Text(tr("Kein Vorschlag passt. Mit „Hinzufügen“ suchst du nach deinem Begriff.", "No suggestion matches. \"Add\" searches for your own term."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     suggestions.forEach { s ->
@@ -600,14 +602,14 @@ private fun CommonsEditor(config: LauncherConfig, edit: DraftEdit) {
             }
         }
         RotateChoices(config, edit)
-        Text("Der Fernseher lädt die Fotos selbst von Wikimedia Commons. Ohne Internet bleibt der Verlauf.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(tr("Der Fernseher lädt die Fotos selbst von Wikimedia Commons. Ohne Internet bleibt der Verlauf.", "The TV loads the photos from Wikimedia Commons itself. Without internet, the gradient stays."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RotateChoices(config: LauncherConfig, edit: DraftEdit) {
-    Text("Foto wechseln alle", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+    Text(tr("Foto wechseln alle", "Change photo every"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         rotateChoices.forEach { (minutes, label) ->
             FilterChip(config.wallpaper.rotateMinutes == minutes, { edit { ConfigEditor.setRotateMinutes(it, minutes) } }, { Text(label) })
@@ -626,42 +628,42 @@ private fun RedditEditor(config: LauncherConfig, edit: DraftEdit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             sub, { v -> sub = v.take(80); edit { ConfigEditor.setSubreddit(it, sub) } }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Subreddit, z. B. EarthPorn") },
+            label = { Text(tr("Subreddit, z. B. EarthPorn", "Subreddit, e.g. EarthPorn")) },
             isError = sub.isNotBlank() && !subValid,
-            supportingText = { Text(if (sub.isNotBlank() && !subValid) "Ungültiger Name" else "Top-Bilder aller Zeiten, der Reihe nach") },
+            supportingText = { Text(if (sub.isNotBlank() && !subValid) tr("Ungültiger Name", "Invalid name") else tr("Top-Bilder aller Zeiten, der Reihe nach", "Top images of all time, in order")) },
         )
         OutlinedTextField(
             clientId, { v -> clientId = v.take(40); if (idValid || clientId.isBlank()) edit { ConfigEditor.setRedditClientId(it, clientId) } }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Reddit-App-Kennung") },
+            label = { Text(tr("Reddit-App-Kennung", "Reddit app ID")) },
             isError = !idValid,
-            supportingText = { Text(if (!idValid) "Ungültige Kennung" else "Steht bei reddit.com/prefs/apps unter dem App-Namen. Leer = Wikimedia-Fotos.") },
+            supportingText = { Text(if (!idValid) tr("Ungültige Kennung", "Invalid ID") else tr("Steht bei reddit.com/prefs/apps unter dem App-Namen. Leer = Wikimedia-Fotos.", "Shown at reddit.com/prefs/apps under the app name. Empty = Wikimedia photos.")) },
         )
         RotateChoices(config, edit)
-        Text("Nur Querformat, keine NSFW-Beiträge. Ohne Kennung oder wenn Reddit nicht antwortet, zeigt der Fernseher Wikimedia-Fotos zu deinen Themen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(tr("Nur Querformat, keine NSFW-Beiträge. Ohne Kennung oder wenn Reddit nicht antwortet, zeigt der Fernseher Wikimedia-Fotos zu deinen Themen.", "Landscape only, no NSFW posts. Without an ID, or when Reddit does not answer, the TV shows Wikimedia photos for your themes."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 
 private fun kindTitle(kind: WallpaperKind) = when (kind) {
-    WallpaperKind.GRADIENT -> "Farbverlauf"
-    WallpaperKind.IMAGE -> "Eigenes Foto"
-    WallpaperKind.COMMONS -> "Fotos von Wikimedia"
-    WallpaperKind.REDDIT -> "Fotos von Reddit"
+    WallpaperKind.GRADIENT -> tr("Farbverlauf", "Gradient")
+    WallpaperKind.IMAGE -> tr("Eigenes Foto", "Your own photo")
+    WallpaperKind.COMMONS -> tr("Fotos von Wikimedia", "Photos from Wikimedia")
+    WallpaperKind.REDDIT -> tr("Fotos von Reddit", "Photos from Reddit")
 }
 
 private fun kindHint(kind: WallpaperKind) = when (kind) {
-    WallpaperKind.GRADIENT -> "4 Stile, ohne Internet"
-    WallpaperKind.IMAGE -> "ein Foto von diesem Handy"
-    WallpaperKind.COMMONS -> "wechselnde Fotos zu Themen, ohne Anmeldung"
-    WallpaperKind.REDDIT -> "Top-Bilder eines Subreddits, eigene Kennung"
+    WallpaperKind.GRADIENT -> tr("4 Stile, ohne Internet", "4 styles, no internet")
+    WallpaperKind.IMAGE -> tr("ein Foto von diesem Handy", "a photo from this phone")
+    WallpaperKind.COMMONS -> tr("wechselnde Fotos zu Themen, ohne Anmeldung", "rotating photos by theme, no sign-in")
+    WallpaperKind.REDDIT -> tr("Top-Bilder eines Subreddits, eigene Kennung", "top images of a subreddit, your own ID")
 }
 
-private fun rotateLabel(minutes: Int) = rotateChoices.firstOrNull { it.first == minutes }?.second ?: "$minutes Min"
+private fun rotateLabel(minutes: Int) = rotateChoices.firstOrNull { it.first == minutes }?.second ?: tr("$minutes Min", "$minutes min")
 
 private fun wallpaperSummary(wp: app.foyer.protocol.model.WallpaperConfig): String = when (wp.kind) {
-    WallpaperKind.GRADIENT -> presets.firstOrNull { it.id == wp.gradientPreset }?.label ?: "Verlauf"
-    WallpaperKind.IMAGE -> wp.imageName ?: "vom Handy gesendet"
-    WallpaperKind.COMMONS -> wp.themes.ifEmpty { WallpaperThemes.DEFAULTS }.joinToString(", ") + " · Wechsel " + rotateLabel(wp.rotateMinutes)
-    WallpaperKind.REDDIT -> "r/${wp.subreddit} · Wechsel ${rotateLabel(wp.rotateMinutes)}" + if (wp.redditClientId.isBlank()) " · Kennung fehlt" else ""
+    WallpaperKind.GRADIENT -> presets.firstOrNull { it.id == wp.gradientPreset }?.label ?: tr("Verlauf", "Gradient")
+    WallpaperKind.IMAGE -> wp.imageName ?: tr("vom Handy gesendet", "sent from the phone")
+    WallpaperKind.COMMONS -> wp.themes.ifEmpty { WallpaperThemes.DEFAULTS }.joinToString(", ") + tr(" · Wechsel ", " · every ") + rotateLabel(wp.rotateMinutes)
+    WallpaperKind.REDDIT -> tr("r/${wp.subreddit} · Wechsel ${rotateLabel(wp.rotateMinutes)}", "r/${wp.subreddit} · every ${rotateLabel(wp.rotateMinutes)}") + if (wp.redditClientId.isBlank()) tr(" · Kennung fehlt", " · ID missing") else ""
 }
 
 /** Current background as one tappable card; the choice itself happens in [WallpaperPicker]. */
@@ -678,12 +680,12 @@ private fun WallpaperSummaryCard(config: LauncherConfig, onClick: () -> Unit) {
                 Modifier.size(width = 64.dp, height = 40.dp)
                     .background(if (wp.kind == WallpaperKind.GRADIENT) Brush.verticalGradient(colors) else Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
-            ) { if (wp.kind != WallpaperKind.GRADIENT) Text("Foto", style = MaterialTheme.typography.labelSmall) }
+            ) { if (wp.kind != WallpaperKind.GRADIENT) Text(tr("Foto", "Photo"), style = MaterialTheme.typography.labelSmall) }
             Column(Modifier.weight(1f)) {
                 Text(kindTitle(wp.kind), style = MaterialTheme.typography.bodyLarge)
                 Text(wallpaperSummary(wp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
-            Text("Ändern", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+            Text(tr("Ändern", "Change"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -699,8 +701,8 @@ private fun WallpaperPicker(vm: AppViewModel, config: LauncherConfig, onPickPhot
         androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp)) {
-                    Text("Hintergrund wählen", style = MaterialTheme.typography.titleLarge)
-                    Text("Der Fernseher wechselt erst mit „Übernehmen“.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Hintergrund wählen", "Choose background"), style = MaterialTheme.typography.titleLarge)
+                    Text(tr("Der Fernseher wechselt erst mit „Übernehmen“.", "The TV only changes when you tap \"Apply\"."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -742,11 +744,11 @@ private fun WallpaperPicker(vm: AppViewModel, config: LauncherConfig, onPickPhot
                         }
                         WallpaperKind.IMAGE -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                config.wallpaper.imageName?.let { "Auf dem Fernseher: $it" } ?: "Noch kein Foto auf dem Fernseher.",
+                                config.wallpaper.imageName?.let { tr("Auf dem Fernseher: $it", "On the TV: $it") } ?: tr("Noch kein Foto auf dem Fernseher.", "No photo on the TV yet."),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            OutlinedButton(onPickPhoto, Modifier.fillMaxWidth()) { Text(if (config.wallpaper.imageName == null) "Foto wählen" else "Anderes Foto wählen") }
-                            Text("Das Foto geht sofort an den Fernseher.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedButton(onPickPhoto, Modifier.fillMaxWidth()) { Text(if (config.wallpaper.imageName == null) tr("Foto wählen", "Choose photo") else tr("Anderes Foto wählen", "Choose another photo")) }
+                            Text(tr("Das Foto geht sofort an den Fernseher.", "The photo is sent to the TV right away."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         WallpaperKind.COMMONS -> CommonsEditor(draft, edit)
                         WallpaperKind.REDDIT -> RedditEditor(draft, edit)
@@ -754,11 +756,11 @@ private fun WallpaperPicker(vm: AppViewModel, config: LauncherConfig, onPickPhot
                     Spacer(Modifier.height(8.dp))
                 }
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onDismiss, Modifier.weight(1f)) { Text("Abbrechen") }
+                    OutlinedButton(onDismiss, Modifier.weight(1f)) { Text(tr("Abbrechen", "Cancel")) }
                     androidx.compose.material3.Button(
                         { vm.editConfig { ConfigEditor.applyWallpaperChoice(it, draft.wallpaper) }; onDismiss() },
                         Modifier.weight(1f), enabled = canApply,
-                    ) { Text("Übernehmen") }
+                    ) { Text(tr("Übernehmen", "Apply")) }
                 }
             }
         }
@@ -775,7 +777,7 @@ private fun AppearanceEditor(vm: AppViewModel, config: LauncherConfig, apps: Lis
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TvPreview(config, accent)
 
-        SectionLabel("Hintergrund")
+        SectionLabel(tr("Hintergrund", "Background"))
         var picking by remember { mutableStateOf(false) }
         WallpaperSummaryCard(config) { picking = true }
         if (picking) {
@@ -793,7 +795,7 @@ private fun AppearanceEditor(vm: AppViewModel, config: LauncherConfig, apps: Lis
         }
 
         Spacer(Modifier.height(4.dp))
-        SectionLabel("Akzentfarbe")
+        SectionLabel(tr("Akzentfarbe", "Accent color"))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             accents.forEach { hex ->
                 val selected = hex.equals(config.accentColor, ignoreCase = true)
@@ -807,34 +809,34 @@ private fun AppearanceEditor(vm: AppViewModel, config: LauncherConfig, apps: Lis
         }
 
         Spacer(Modifier.height(4.dp))
-        SectionLabel("Startbildschirm")
+        SectionLabel(tr("Startbildschirm", "Home screen"))
         Text("Layout", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val layouts = listOf(HomeLayout.MINIMAL to "Minimal", HomeLayout.CINEMA to "Kino")
+            val layouts = listOf(HomeLayout.MINIMAL to "Minimal", HomeLayout.CINEMA to tr("Kino", "Cinema"))
             layouts.forEachIndexed { i, (value, label) ->
                 SegmentedButton(config.layout == value, { vm.editConfig { it.copy(layout = value) } }, SegmentedButtonDefaults.itemShape(i, layouts.size)) { Text(label) }
             }
         }
-        Text("Kachelgröße", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(tr("Kachelgröße", "Tile size"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val sizes = listOf(TileSize.SMALL to "Klein", TileSize.MEDIUM to "Mittel", TileSize.LARGE to "Groß")
+            val sizes = listOf(TileSize.SMALL to tr("Klein", "Small"), TileSize.MEDIUM to tr("Mittel", "Medium"), TileSize.LARGE to tr("Groß", "Large"))
             sizes.forEachIndexed { i, (value, label) ->
                 SegmentedButton(config.tileSize == value, { vm.editConfig { it.copy(tileSize = value) } }, SegmentedButtonDefaults.itemShape(i, sizes.size)) { Text(label) }
             }
         }
 
         Spacer(Modifier.height(4.dp))
-        SectionLabel("Anzeige")
+        SectionLabel(tr("Anzeige", "Display"))
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            SwitchRow("Uhr anzeigen", "Uhrzeit und Datum oben links", config.showClock) { v -> vm.editConfig { ConfigEditor.setClock(it, v) } }
+            SwitchRow(tr("Uhr anzeigen", "Show clock"), tr("Uhrzeit und Datum oben links", "Time and date at the top left"), config.showClock) { v -> vm.editConfig { ConfigEditor.setClock(it, v) } }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchRow("Inhalts-Zeilen", "Weiterschauen und Empfehlungen anderer Apps", config.contentRows.enabled) { v ->
+            SwitchRow(tr("Inhalts-Zeilen", "Content rows"), tr("Weiterschauen und Empfehlungen anderer Apps", "Continue watching and recommendations from other apps"), config.contentRows.enabled) { v ->
                 vm.editConfig { ConfigEditor.setContentRowsEnabled(it, v) }
             }
             if (config.contentRows.enabled) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
-                    if (showPerApp) "Pro App: ausblenden" else "Pro App festlegen …",
+                    if (showPerApp) tr("Pro App: ausblenden", "Per app: hide") else tr("Pro App festlegen …", "Set per app …"),
                     Modifier.fillMaxWidth().clickable { showPerApp = !showPerApp }.padding(16.dp),
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium,
                 )
@@ -873,7 +875,7 @@ private fun TvPreview(config: LauncherConfig, accent: Color) {
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = config.wallpaper.dim)))
         if (config.showClock) Text("20:15", Modifier.padding(12.dp), color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
-        if (image) Text(if (config.wallpaper.kind == WallpaperKind.REDDIT) "Fotos (Reddit)" else if (config.wallpaper.kind == WallpaperKind.COMMONS) "Fotos (Wikimedia)" else "Eigenes Bild", Modifier.align(Alignment.TopEnd).padding(12.dp), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
+        if (image) Text(if (config.wallpaper.kind == WallpaperKind.REDDIT) tr("Fotos (Reddit)", "Photos (Reddit)") else if (config.wallpaper.kind == WallpaperKind.COMMONS) tr("Fotos (Wikimedia)", "Photos (Wikimedia)") else tr("Eigenes Bild", "Own picture"), Modifier.align(Alignment.TopEnd).padding(12.dp), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
         Row(Modifier.align(Alignment.BottomStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(4) { i ->
                 Box(

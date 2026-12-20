@@ -1,5 +1,7 @@
 package app.foyer.companion
 
+import app.foyer.protocol.tr
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -7,6 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
 import app.foyer.companion.ui.FoyerApp
 import app.foyer.companion.ui.FoyerTheme
@@ -17,7 +21,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { FoyerTheme { FoyerApp(vm) } }
+        setContent {
+            val german by app.foyer.protocol.I18n.german.collectAsState()
+            androidx.compose.runtime.key(german) { FoyerTheme { FoyerApp(vm) } }
+        }
         if (savedInstanceState == null) handle(intent)
     }
 
@@ -37,7 +44,7 @@ class MainActivity : ComponentActivity() {
             }
             Intent.ACTION_SEND_MULTIPLE -> {
                 val uris = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
-                if (uris.isNotEmpty()) vm.onSharedUris(uris) else vm.toast("Keine Dateien zum Senden gefunden.")
+                if (uris.isNotEmpty()) vm.onSharedUris(uris) else vm.toast(tr("Keine Dateien zum Senden gefunden.", "No files to send."))
             }
         }
     }

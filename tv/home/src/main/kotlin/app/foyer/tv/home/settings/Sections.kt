@@ -1,5 +1,7 @@
 package app.foyer.tv.home.settings
 
+import app.foyer.protocol.tr
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -90,11 +92,11 @@ import java.util.Locale
 private fun edit(f: (LauncherConfig) -> LauncherConfig) = HomeModule.editConfig(f)
 
 private fun kindLabel(kind: RowKind) = when (kind) {
-    RowKind.FAVORITES -> "Favoriten · große Banner"
-    RowKind.CATEGORY -> "Kategorie"
-    RowKind.CONTENT -> "Inhalts-Zeilen anderer Apps"
-    RowKind.ALL_APPS -> "Alle übrigen Apps"
-    RowKind.STREMIO -> "Stremio · Weiterschauen"
+    RowKind.FAVORITES -> tr("Favoriten · große Banner", "Favorites · large banners")
+    RowKind.CATEGORY -> tr("Kategorie", "Category")
+    RowKind.CONTENT -> tr("Inhalts-Zeilen anderer Apps", "Content rows from other apps")
+    RowKind.ALL_APPS -> tr("Alle übrigen Apps", "All other apps")
+    RowKind.STREMIO -> tr("Stremio · Weiterschauen", "Stremio · continue watching")
 }
 
 @Composable
@@ -118,17 +120,17 @@ fun ColumnScope.RowsSection(config: LauncherConfig) {
     var editing by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
     config.rows.forEach { row ->
-        val count = if (row.kind == RowKind.FAVORITES || row.kind == RowKind.CATEGORY) " · ${row.packages.size} Apps" else ""
+        val count = if (row.kind == RowKind.FAVORITES || row.kind == RowKind.CATEGORY) tr(" · ${row.packages.size} Apps", " · ${row.packages.size} apps") else ""
         SettingItem(
             title = row.title,
-            subtitle = kindLabel(row.kind) + count + if (!row.visible) " · ausgeblendet" else "",
+            subtitle = kindLabel(row.kind) + count + if (!row.visible) tr(" · ausgeblendet", " · hidden") else "",
             onClick = { editing = row.id },
         ) {
             Text(if (row.visible) "sichtbar" else "aus", style = FoyerType.Small)
         }
     }
     Spacer(Modifier.height(8.dp))
-    SettingItem("Neue Kategorie anlegen", subtitle = "Apps per OK-Halten → „In Kategorie verschieben“ einsortieren", onClick = {
+    SettingItem(tr("Neue Kategorie anlegen", "Create new category"), subtitle = tr("Apps per OK-Halten → „In Kategorie verschieben“ einsortieren", "Sort apps in by holding OK → \"Move to category\""), onClick = {
         edit { ConfigOps.createCategory(it).first }
     })
 
@@ -141,21 +143,21 @@ fun ColumnScope.RowsSection(config: LauncherConfig) {
 @Composable
 private fun RowDialog(row: RowConfig, config: LauncherConfig, onDismiss: () -> Unit, onRename: () -> Unit) {
     val index = config.rows.indexOf(row)
-    FoyerDialog(row.title, onDismiss, subtitle = kindLabel(row.kind) + " · Position ${index + 1} von ${config.rows.size}") { first ->
-        SettingItem("Umbenennen", Modifier.focusRequester(first), onClick = onRename)
+    FoyerDialog(row.title, onDismiss, subtitle = kindLabel(row.kind) + tr(" · Position ${index + 1} von ${config.rows.size}", " · position ${index + 1} of ${config.rows.size}")) { first ->
+        SettingItem(tr("Umbenennen", "Rename"), Modifier.focusRequester(first), onClick = onRename)
         // Inside a Dialog the context is a wrapper; unwrap it to reach the activity.
         val activity = androidx.compose.ui.platform.LocalContext.current.let { c ->
             generateSequence(c) { (it as? android.content.ContextWrapper)?.baseContext }
                 .firstNotNullOfOrNull { it as? android.app.Activity }
         }
-        SettingItem("Verschieben", subtitle = "auf dem Startbildschirm, mit ▲ ▼", enabled = row.visible, onClick = {
+        SettingItem(tr("Verschieben", "Move"), subtitle = tr("auf dem Startbildschirm, mit ▲ ▼", "on the home screen, with ▲ ▼"), enabled = row.visible, onClick = {
             app.foyer.tv.home.HomeModule.pendingRowMove.value = row.id
             onDismiss()
             activity?.finish()
         })
-        ToggleItem("Auf dem Startbildschirm zeigen", row.visible, { v -> edit { ConfigOps.setRowVisible(it, row.id, v) } })
+        ToggleItem(tr("Auf dem Startbildschirm zeigen", "Show on the home screen"), row.visible, { v -> edit { ConfigOps.setRowVisible(it, row.id, v) } })
         if (row.kind == RowKind.CATEGORY) {
-            SettingItem("Kategorie löschen", subtitle = "Die Apps erscheinen wieder unter „Alle Apps“", onClick = {
+            SettingItem(tr("Kategorie löschen", "Delete category"), subtitle = tr("Die Apps erscheinen wieder unter „Alle Apps“", "The apps appear under \"All apps\" again"), onClick = {
                 edit { ConfigOps.deleteRow(it, row.id) }
                 onDismiss()
             })
@@ -171,7 +173,7 @@ private fun RenameDialog(row: RowConfig, onDismiss: () -> Unit) {
         edit { ConfigOps.renameRow(it, row.id, text) }
         onDismiss()
     }
-    FoyerDialog("Reihe umbenennen", onDismiss) { first ->
+    FoyerDialog(tr("Reihe umbenennen", "Rename row"), onDismiss) { first ->
         BasicTextField(
             value = text,
             onValueChange = { text = it.take(40) },
@@ -189,8 +191,8 @@ private fun RenameDialog(row: RowConfig, onDismiss: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FoyerButton("Speichern", onClick = save, primary = true)
-            FoyerButton("Abbrechen", onClick = onDismiss)
+            FoyerButton(tr("Speichern", "Save"), onClick = save, primary = true)
+            FoyerButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
         }
     }
 }
@@ -219,75 +221,75 @@ private fun TextDialog(title: String, initial: String, hint: String, maxLength: 
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         )
         Spacer(Modifier.height(8.dp))
-        Text(if (text.isNotBlank() && valid == null) "Ungültig. $hint" else hint, style = FoyerType.Small)
+        Text(if (text.isNotBlank() && valid == null) tr("Ungültig. $hint", "Invalid. $hint") else hint, style = FoyerType.Small)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FoyerButton("Speichern", onClick = save, primary = true)
-            FoyerButton("Abbrechen", onClick = onDismiss)
+            FoyerButton(tr("Speichern", "Save"), onClick = save, primary = true)
+            FoyerButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
         }
     }
 }
 
-private val RotateChoices = listOf(15 to "15 Min", 60 to "1 Std", 360 to "6 Std", 1440 to "Täglich")
+private val RotateChoices get() = listOf(15 to tr("15 Min", "15 min"), 60 to tr("1 Std", "1 h"), 360 to tr("6 Std", "6 h"), 1440 to tr("Täglich", "Daily"))
 
 // ---- Background ----
 
 private fun kindTitle(kind: WallpaperKind) = when (kind) {
-    WallpaperKind.GRADIENT -> "Farbverlauf"
-    WallpaperKind.IMAGE -> "Eigenes Foto"
-    WallpaperKind.COMMONS -> "Fotos von Wikimedia"
-    WallpaperKind.REDDIT -> "Fotos von Reddit"
+    WallpaperKind.GRADIENT -> tr("Farbverlauf", "Gradient")
+    WallpaperKind.IMAGE -> tr("Eigenes Foto", "Your own photo")
+    WallpaperKind.COMMONS -> tr("Fotos von Wikimedia", "Photos from Wikimedia")
+    WallpaperKind.REDDIT -> tr("Fotos von Reddit", "Photos from Reddit")
 }
 
 private fun kindHint(kind: WallpaperKind) = when (kind) {
-    WallpaperKind.GRADIENT -> "4 Stile, ohne Internet"
-    WallpaperKind.IMAGE -> "vom Handy gesendet"
-    WallpaperKind.COMMONS -> "zu Themen, ohne Anmeldung"
-    WallpaperKind.REDDIT -> "Subreddit und eigene Kennung"
+    WallpaperKind.GRADIENT -> tr("4 Stile, ohne Internet", "4 styles, no internet")
+    WallpaperKind.IMAGE -> tr("vom Handy gesendet", "sent from the phone")
+    WallpaperKind.COMMONS -> tr("zu Themen, ohne Anmeldung", "by theme, no sign-in")
+    WallpaperKind.REDDIT -> tr("Subreddit und eigene Kennung", "subreddit and your own ID")
 }
 
 private fun fallbackThemes(wp: WallpaperConfig) =
     wp.themes.filter(WallpaperThemes::isValid).ifEmpty { WallpaperThemes.DEFAULTS }
 
-private fun rotateLabel(minutes: Int) = RotateChoices.firstOrNull { it.first == minutes }?.second ?: "$minutes Min"
+private fun rotateLabel(minutes: Int) = RotateChoices.firstOrNull { it.first == minutes }?.second ?: tr("$minutes Min", "$minutes min")
 
 private fun summary(wp: WallpaperConfig): String = when (wp.kind) {
-    WallpaperKind.GRADIENT -> GradientPresets.firstOrNull { it.id == wp.gradientPreset }?.label ?: "Verlauf"
-    WallpaperKind.IMAGE -> wp.imageName ?: "vom Handy gesendet"
-    WallpaperKind.COMMONS -> fallbackThemes(wp).joinToString(", ") + " · Wechsel " + rotateLabel(wp.rotateMinutes)
-    WallpaperKind.REDDIT -> "r/${wp.subreddit} · Wechsel ${rotateLabel(wp.rotateMinutes)}" +
-        if (wp.redditClientId.isBlank()) " · Kennung fehlt" else ""
+    WallpaperKind.GRADIENT -> GradientPresets.firstOrNull { it.id == wp.gradientPreset }?.label ?: tr("Verlauf", "Gradient")
+    WallpaperKind.IMAGE -> wp.imageName ?: tr("vom Handy gesendet", "sent from the phone")
+    WallpaperKind.COMMONS -> fallbackThemes(wp).joinToString(", ") + tr(" · Wechsel ", " · every ") + rotateLabel(wp.rotateMinutes)
+    WallpaperKind.REDDIT -> tr("r/${wp.subreddit} · Wechsel ${rotateLabel(wp.rotateMinutes)}", "r/${wp.subreddit} · every ${rotateLabel(wp.rotateMinutes)}") +
+        if (wp.redditClientId.isBlank()) tr(" · Kennung fehlt", " · ID missing") else ""
 }
 
 @Composable
 fun ColumnScope.BackgroundSection(config: LauncherConfig) {
     val wp = config.wallpaper
     var picking by remember { mutableStateOf(false) }
-    Group("Hintergrund")
+    Group(tr("Hintergrund", "Background"))
     SettingItem(kindTitle(wp.kind), subtitle = summary(wp), onClick = { picking = true }) {
-        Text("Ändern", style = FoyerType.Small)
+        Text(tr("Ändern", "Change"), style = FoyerType.Small)
     }
     when (wp.kind) {
         WallpaperKind.REDDIT -> {
             val status by RedditWallpaper.status.collectAsStateWithLifecycle()
-            Note((status?.let { "$it. " } ?: "") + "Ohne Kennung oder wenn Reddit nicht antwortet: Wikimedia-Fotos zu ${fallbackThemes(wp).joinToString(", ")}.")
+            Note((status?.let { "$it. " } ?: "") + tr("Ohne Kennung oder wenn Reddit nicht antwortet: Wikimedia-Fotos zu ", "Without an ID, or when Reddit does not answer: Wikimedia photos of ") + fallbackThemes(wp).joinToString(", ") + ".")
         }
-        WallpaperKind.COMMONS -> Note("Themen stellst du in der Companion-App ein. Ohne Internet bleibt der Verlauf.")
+        WallpaperKind.COMMONS -> Note(tr("Themen stellst du in der Companion-App ein. Ohne Internet bleibt der Verlauf.", "You set themes in the companion app. Without internet, the gradient stays."))
         else -> Unit
     }
     if (wp.kind != WallpaperKind.GRADIENT) {
-        Group(if (wp.kind == WallpaperKind.IMAGE) "Eigenes Foto" else "Fotos")
+        Group(if (wp.kind == WallpaperKind.IMAGE) tr("Eigenes Foto", "Your own photo") else tr("Fotos", "Photos"))
         SliderItem(
-            "Abdunklung",
+            tr("Abdunklung", "Dimming"),
             wp.dim,
             { v -> edit { it.copy(wallpaper = it.wallpaper.copy(dim = v)) } },
-            subtitle = "Mit ◀ ▶ einstellen",
+            subtitle = tr("Mit ◀ ▶ einstellen", "Adjust with ◀ ▶"),
         )
         ToggleItem(
-            "Unschärfe",
+            tr("Unschärfe", "Blur"),
             wp.blur,
             { v -> edit { it.copy(wallpaper = it.wallpaper.copy(blur = v)) } },
-            subtitle = "Macht das Bild ruhiger hinter den Kacheln",
+            subtitle = tr("Macht das Bild ruhiger hinter den Kacheln", "Makes the picture calmer behind the tiles"),
         )
     }
     if (picking) BackgroundPicker(wp, onDismiss = { picking = false })
@@ -326,8 +328,8 @@ private fun BackgroundPicker(current: WallpaperConfig, onDismiss: () -> Unit) {
                     .background(FoyerTokens.Surface)
                     .padding(28.dp),
             ) {
-                Text("Hintergrund wählen", style = FoyerType.Title.copy(fontSize = FoyerTokens.RowTitleSize * 1.2f))
-                Text("Der Fernseher wechselt erst mit „Übernehmen“.", style = FoyerType.BodyMuted)
+                Text(tr("Hintergrund wählen", "Choose background"), style = FoyerType.Title.copy(fontSize = FoyerTokens.RowTitleSize * 1.2f))
+                Text(tr("Der Fernseher wechselt erst mit „Übernehmen“.", "The TV only changes when you tap \"Apply\"."), style = FoyerType.BodyMuted)
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.height(320.dp)) {
                     Column(Modifier.width(300.dp)) {
@@ -344,7 +346,7 @@ private fun BackgroundPicker(current: WallpaperConfig, onDismiss: () -> Unit) {
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         when (draft.kind) {
                             WallpaperKind.GRADIENT -> {
-                                Group("Stil")
+                                Group(tr("Stil", "Style"))
                                 Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                     GradientPresets.forEach { preset ->
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -358,38 +360,38 @@ private fun BackgroundPicker(current: WallpaperConfig, onDismiss: () -> Unit) {
                                         }
                                     }
                                 }
-                                Note("Ohne Internet, ruhig hinter den Kacheln.")
+                                Note(tr("Ohne Internet, ruhig hinter den Kacheln.", "No internet, calm behind the tiles."))
                             }
                             WallpaperKind.IMAGE ->
                                 if (imageFile != null) {
-                                    Note("Aktuell: ${current.imageName}. Ein neues Foto sendest du in der Companion-App unter Launcher → Aussehen → Hintergrund.")
+                                    Note(tr("Aktuell: ${current.imageName}. Ein neues Foto sendest du in der Companion-App unter Launcher → Aussehen → Hintergrund.", "Current: ${current.imageName}. Send a new photo in the companion app under Launcher → Look → Background."))
                                 } else {
-                                    Note("Noch kein Foto auf dem Fernseher. Sende eins in der Companion-App unter Launcher → Aussehen → Hintergrund. Bis dahin lässt sich das nicht übernehmen.")
+                                    Note(tr("Noch kein Foto auf dem Fernseher. Sende eins in der Companion-App unter Launcher → Aussehen → Hintergrund. Bis dahin lässt sich das nicht übernehmen.", "No photo on the TV yet. Send one in the companion app under Launcher → Look → Background. Until then this cannot be applied."))
                                 }
                             WallpaperKind.COMMONS -> {
-                                Note("Themen: ${fallbackThemes(draft).joinToString(", ")}. Themen änderst du in der Companion-App. Ohne Internet bleibt der Verlauf.")
-                                Group("Bild wechseln alle")
+                                Note(tr("Themen: ", "Themes: ") + fallbackThemes(draft).joinToString(", ") + tr(". Themen änderst du in der Companion-App. Ohne Internet bleibt der Verlauf.", ". You change themes in the companion app. Without internet, the gradient stays."))
+                                Group(tr("Bild wechseln alle", "Change picture every"))
                                 ChoiceRow(RotateChoices, draft.rotateMinutes) { v -> draft = draft.copy(rotateMinutes = v) }
                             }
                             WallpaperKind.REDDIT -> {
-                                SettingItem("Subreddit", subtitle = "r/${draft.subreddit} · Top-Bilder aller Zeiten", onClick = { dialog = "sub" })
+                                SettingItem("Subreddit", subtitle = tr("r/${draft.subreddit} · Top-Bilder aller Zeiten", "r/${draft.subreddit} · top images of all time"), onClick = { dialog = "sub" })
                                 SettingItem(
-                                    "Reddit-App-Kennung",
-                                    subtitle = if (draft.redditClientId.isBlank()) "fehlt – bis dahin Wikimedia-Fotos" else "gesetzt",
+                                    tr("Reddit-App-Kennung", "Reddit app ID"),
+                                    subtitle = if (draft.redditClientId.isBlank()) tr("fehlt – bis dahin Wikimedia-Fotos", "missing – Wikimedia photos until then") else "gesetzt",
                                     onClick = { dialog = "id" },
                                 )
-                                Group("Bild wechseln alle")
+                                Group(tr("Bild wechseln alle", "Change picture every"))
                                 ChoiceRow(RotateChoices, draft.rotateMinutes) { v -> draft = draft.copy(rotateMinutes = v) }
-                                Note("Nur Querformat, keine NSFW-Beiträge. Ohne Kennung oder wenn Reddit nicht antwortet: Wikimedia-Fotos.")
+                                Note(tr("Nur Querformat, keine NSFW-Beiträge. Ohne Kennung oder wenn Reddit nicht antwortet: Wikimedia-Fotos.", "Landscape only, no NSFW posts. Without an ID, or when Reddit does not answer: Wikimedia photos."))
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FoyerButton("Übernehmen", onClick = apply, primary = true)
-                    FoyerButton("Abbrechen", onClick = onDismiss)
-                    if (!canApply) Text("Erst ein Foto vom Handy senden.", style = FoyerType.Small)
+                    FoyerButton(tr("Übernehmen", "Apply"), onClick = apply, primary = true)
+                    FoyerButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
+                    if (!canApply) Text(tr("Erst ein Foto vom Handy senden.", "Send a photo from the phone first."), style = FoyerType.Small)
                 }
             }
         }
@@ -402,11 +404,11 @@ private fun BackgroundPicker(current: WallpaperConfig, onDismiss: () -> Unit) {
     }
     when (dialog) {
         "sub" -> TextDialog(
-            "Subreddit", draft.subreddit, "Name ohne r/, z. B. EarthPorn", 80, RedditSource::normalizeSubreddit,
+            "Subreddit", draft.subreddit, tr("Name ohne r/, z. B. EarthPorn", "Name without r/, e.g. EarthPorn"), 80, RedditSource::normalizeSubreddit,
             onSave = { v -> draft = draft.copy(subreddit = v) }, onDismiss = { dialog = null },
         )
         "id" -> TextDialog(
-            "Reddit-App-Kennung", draft.redditClientId, "Steht bei reddit.com/prefs/apps unter dem App-Namen. Leer = Wikimedia-Fotos.", 40,
+            tr("Reddit-App-Kennung", "Reddit app ID"), draft.redditClientId, tr("Steht bei reddit.com/prefs/apps unter dem App-Namen. Leer = Wikimedia-Fotos.", "Shown at reddit.com/prefs/apps under the app name. Empty = Wikimedia photos."), 40,
             { if (it.isBlank()) "" else RedditSource.normalizeClientId(it) },
             onSave = { v -> draft = draft.copy(redditClientId = v) }, onDismiss = { dialog = null },
         )
@@ -417,18 +419,23 @@ private fun BackgroundPicker(current: WallpaperConfig, onDismiss: () -> Unit) {
 
 @Composable
 fun ColumnScope.LookSection(config: LauncherConfig) {
+    Group(tr("Sprache", "Language"))
+    ChoiceRow(
+        listOf(app.foyer.protocol.AppLanguage.SYSTEM to tr("Wie Gerät", "Like device"), app.foyer.protocol.AppLanguage.DE to "Deutsch", app.foyer.protocol.AppLanguage.EN to "English"),
+        config.language,
+    ) { v -> edit { it.copy(language = v) } }
     Group("Layout")
     ChoiceRow(
-        listOf(HomeLayout.MINIMAL to "Minimal", HomeLayout.CINEMA to "Kino"),
+        listOf(HomeLayout.MINIMAL to "Minimal", HomeLayout.CINEMA to tr("Kino", "Cinema")),
         config.layout,
     ) { v -> edit { it.copy(layout = v) } }
-    Note(if (config.layout == HomeLayout.MINIMAL) "Klares Hintergrundbild, Favoriten mittig unten." else "Großes Vorschaubild oben, Reihen darunter.")
-    Group("Kachelgröße")
+    Note(if (config.layout == HomeLayout.MINIMAL) tr("Klares Hintergrundbild, Favoriten mittig unten.", "Clear wallpaper, favorites centered at the bottom.") else tr("Großes Vorschaubild oben, Reihen darunter.", "Large preview at the top, rows below."))
+    Group(tr("Kachelgröße", "Tile size"))
     ChoiceRow(
-        listOf(TileSize.SMALL to "Klein", TileSize.MEDIUM to "Mittel", TileSize.LARGE to "Groß"),
+        listOf(TileSize.SMALL to tr("Klein", "Small"), TileSize.MEDIUM to tr("Mittel", "Medium"), TileSize.LARGE to tr("Groß", "Large")),
         config.tileSize,
     ) { v -> edit { it.copy(tileSize = v) } }
-    Group("Akzentfarbe")
+    Group(tr("Akzentfarbe", "Accent color"))
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -445,8 +452,8 @@ fun ColumnScope.LookSection(config: LauncherConfig) {
             }
         }
     }
-    Group("Startbildschirm")
-    ToggleItem("Uhrzeit anzeigen", config.showClock, { v -> edit { it.copy(showClock = v) } })
+    Group(tr("Startbildschirm", "Home screen"))
+    ToggleItem(tr("Uhrzeit anzeigen", "Show time"), config.showClock, { v -> edit { it.copy(showClock = v) } })
 }
 
 // ---- Content rows ----
@@ -460,43 +467,43 @@ fun ColumnScope.ContentSection(config: LauncherConfig) {
     val context = LocalContext.current
 
     val status = when (availability) {
-        ContentAvailability.AVAILABLE -> "Verfügbar"
-        ContentAvailability.NO_PERMISSION -> "Keine Erlaubnis"
-        ContentAvailability.NOT_SUPPORTED -> "Auf diesem Gerät nicht verfügbar"
-        ContentAvailability.UNKNOWN -> "Wird geprüft …"
+        ContentAvailability.AVAILABLE -> tr("Verfügbar", "Available")
+        ContentAvailability.NO_PERMISSION -> tr("Keine Erlaubnis", "No permission")
+        ContentAvailability.NOT_SUPPORTED -> tr("Auf diesem Gerät nicht verfügbar", "Not available on this device")
+        ContentAvailability.UNKNOWN -> tr("Wird geprüft …", "Checking …")
     }
     SettingItem("Status", subtitle = status, onClick = { source.refresh() }) {
         val color = if (availability == ContentAvailability.AVAILABLE) Color(0xFF7BD389) else FoyerTokens.TextMuted
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
     }
     if (availability == ContentAvailability.NO_PERMISSION) {
-        Note("Foyer braucht die Erlaubnis „TV-Programme lesen“, um Vorschauen anderer Apps zu zeigen.")
+        Note(tr("Foyer braucht die Erlaubnis „TV-Programme lesen“, um Vorschauen anderer Apps zu zeigen.", "Foyer needs the \"read TV listings\" permission to show other apps' previews."))
         Row(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) {
-            FoyerButton("Zugriff erlauben", primary = true, onClick = {
+            FoyerButton(tr("Zugriff erlauben", "Allow access"), primary = true, onClick = {
                 context.startSafely(
                     Intent(ACTION_REQUEST_TV_LISTINGS).setPackage(context.packageName),
-                    "Die Freigabe ist in dieser Version noch nicht verfügbar.",
+                    tr("Die Freigabe ist in dieser Version noch nicht verfügbar.", "This permission is not available in this version yet."),
                 )
             })
         }
     }
     if (availability == ContentAvailability.NOT_SUPPORTED) {
-        Note("Dieses Gerät stellt keine Vorschau-Kanäle bereit. Die Reihen bleiben ausgeblendet.")
+        Note(tr("Dieses Gerät stellt keine Vorschau-Kanäle bereit. Die Reihen bleiben ausgeblendet.", "This device offers no preview channels. The rows stay hidden."))
     }
     ToggleItem(
-        "Inhalts-Zeilen anzeigen",
+        tr("Inhalts-Zeilen anzeigen", "Show content rows"),
         config.contentRows.enabled,
         { v -> edit { it.copy(contentRows = it.contentRows.copy(enabled = v)) } },
     )
     ToggleItem(
-        "Vorschaubilder aus dem Internet laden",
+        tr("Vorschaubilder aus dem Internet laden", "Load preview images from the internet"),
         config.onlinePosters,
         { v -> edit { it.copy(onlinePosters = v) } },
-        subtitle = "Nur HTTPS, ohne Cookies. Aus: nur bereits gespeicherte Bilder",
+        subtitle = tr("Nur HTTPS, ohne Cookies. Aus: nur bereits gespeicherte Bilder", "HTTPS only, no cookies. Off: only images already saved"),
     )
     val packages = (rows.map { it.packageName } + config.contentRows.perApp.keys).filter { it.isNotEmpty() }.distinct()
     if (packages.isNotEmpty()) {
-        Group("Pro App")
+        Group(tr("Pro App", "Per app"))
         packages.forEach { pkg ->
             val label = apps.firstOrNull { it.packageName == pkg }?.label
                 ?: rows.firstOrNull { it.packageName == pkg }?.title ?: pkg
@@ -521,11 +528,11 @@ fun ColumnScope.HiddenSection(config: LauncherConfig) {
     val hidden = config.hiddenPackages.map { pkg -> pkg to (apps.firstOrNull { it.packageName == pkg }?.label ?: pkg) }
         .sortedBy { it.second.lowercase() }
     if (hidden.isEmpty()) {
-        Note("Keine ausgeblendeten Apps. Ausblenden: auf einer App OK gedrückt halten.")
+        Note(tr("Keine ausgeblendeten Apps. Ausblenden: auf einer App OK gedrückt halten.", "No hidden apps. To hide one: hold OK on an app."))
         return
     }
     hidden.forEach { (pkg, label) ->
-        SettingItem(label, subtitle = "OK zum Einblenden", onClick = { edit { ConfigOps.setHidden(it, pkg, false) } })
+        SettingItem(label, subtitle = tr("OK zum Einblenden", "OK to show"), onClick = { edit { ConfigOps.setHidden(it, pkg, false) } })
     }
 }
 
@@ -536,25 +543,25 @@ fun ColumnScope.HomeKeySection(config: LauncherConfig) {
     val enabled by FoyerGraph.homeTakeover.serviceEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
     ToggleItem(
-        "Home-Taste übernehmen",
+        tr("Home-Taste übernehmen", "Take over the Home button"),
         config.homeTakeover,
         { v -> edit { it.copy(homeTakeover = v) } },
-        subtitle = "Drückst du Home, erscheint Foyer statt des Google-TV-Startbildschirms",
+        subtitle = tr("Drückst du Home, erscheint Foyer statt des Google-TV-Startbildschirms", "Pressing Home shows Foyer instead of the Google TV home screen"),
     )
     SettingItem(
-        "Bedienungshilfe „Foyer“",
-        subtitle = if (enabled) "Aktiv" else "Aus · OK öffnet die Einstellungen",
+        tr("Bedienungshilfe „Foyer“", "Accessibility service \"Foyer\""),
+        subtitle = if (enabled) tr("Aktiv", "On") else tr("Aus · OK öffnet die Einstellungen", "Off · OK opens the settings"),
         onClick = {
             context.startSafely(
                 FoyerGraph.homeTakeover.accessibilitySettingsIntent(),
-                "Die Einstellungen für Bedienungshilfen lassen sich nicht öffnen.",
+                tr("Die Einstellungen für Bedienungshilfen lassen sich nicht öffnen.", "The accessibility settings cannot be opened."),
             )
         },
     ) {
         val color = if (enabled) Color(0xFF7BD389) else FoyerTokens.Error
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
     }
-    Note("Ohne Bedienungshilfe funktioniert die Home-Taste nicht und das Handy kann den Fernseher nicht steuern.")
+    Note(tr("Ohne Bedienungshilfe funktioniert die Home-Taste nicht und das Handy kann den Fernseher nicht steuern.", "Without the accessibility service, the Home button does not work and the phone cannot control the TV."))
     KeyBindingsBlock(config, enabled)
 }
 
@@ -568,18 +575,18 @@ private fun ColumnScope.KeyBindingsBlock(config: LauncherConfig, serviceOn: Bool
     val label: (String?) -> String = { pkg -> pkg?.let { p -> apps.firstOrNull { it.packageName == p }?.label ?: p } ?: "–" }
     var capturing by remember { mutableStateOf(false) }
     var editingKey by remember { mutableStateOf<Int?>(null) }
-    Group("Eigene Tasten")
+    Group(tr("Eigene Tasten", "Own keys"))
     config.keyBindings.forEach { b ->
         SettingItem(
-            "Taste ${keyName(b.keyCode)}",
-            subtitle = "1× ${label(b.single)} · 2× ${label(b.double)} · lang ${label(b.long)}",
+            tr("Taste ${keyName(b.keyCode)}", "Key ${keyName(b.keyCode)}"),
+            subtitle = tr("1× ${label(b.single)} · 2× ${label(b.double)} · lang ${label(b.long)}", "1× ${label(b.single)} · 2× ${label(b.double)} · long ${label(b.long)}"),
             onClick = { editingKey = b.keyCode },
         )
     }
-    SettingItem("Taste belegen", subtitle = "Taste drücken, dann Apps wählen", onClick = { capturing = true })
+    SettingItem(tr("Taste belegen", "Assign a key"), subtitle = tr("Taste drücken, dann Apps wählen", "Press a key, then choose apps"), onClick = { capturing = true })
     Note(
-        "Eine belegte Taste macht nur noch, was hier steht. Steuerkreuz, OK, Zurück, Home und Lautstärke bleiben frei." +
-            if (serviceOn) "" else " Braucht die Bedienungshilfe „Foyer“.",
+        tr("Eine belegte Taste macht nur noch, was hier steht. Steuerkreuz, OK, Zurück, Home und Lautstärke bleiben frei.", "An assigned key only does what is set here. D-pad, OK, Back, Home and volume stay untouched.") +
+            if (serviceOn) "" else tr(" Braucht die Bedienungshilfe „Foyer“.", " Needs the accessibility service \"Foyer\"."),
     )
     if (capturing) KeyCaptureDialog(onKey = { code -> capturing = false; editingKey = code }, onDismiss = { capturing = false })
     editingKey?.let { code -> KeyBindingDialog(config, code, label, onDismiss = { editingKey = null }) }
@@ -587,14 +594,14 @@ private fun ColumnScope.KeyBindingsBlock(config: LauncherConfig, serviceOn: Bool
 
 @Composable
 private fun KeyCaptureDialog(onKey: (Int) -> Unit, onDismiss: () -> Unit) {
-    var hint by remember { mutableStateOf("Drück jetzt die Taste auf der Fernbedienung. Zurück bricht ab.") }
+    var hint by remember { mutableStateOf(tr("Drück jetzt die Taste auf der Fernbedienung. Zurück bricht ab.", "Press the key on the remote now. Back cancels.")) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         KeyCapture.start()
         onDispose { KeyCapture.stop() }
     }
     // Keys the system handles itself (Netflix, YouTube …) only reach the accessibility service.
     LaunchedEffect(Unit) { KeyCapture.captured.collect { onKey(it) } }
-    FoyerDialog("Taste belegen", onDismiss) { first ->
+    FoyerDialog(tr("Taste belegen", "Assign a key"), onDismiss) { first ->
         Box(
             Modifier
                 .fillMaxWidth()
@@ -606,7 +613,7 @@ private fun KeyCaptureDialog(onKey: (Int) -> Unit, onDismiss: () -> Unit) {
                     when {
                         code == android.view.KeyEvent.KEYCODE_BACK -> false
                         KeyBindings.canBind(code) -> { KeyCapture.report(code); true }
-                        else -> { hint = "Diese Taste bleibt frei (${keyName(code)}). Nimm eine andere, Zurück bricht ab."; true }
+                        else -> { hint = tr("Diese Taste bleibt frei (${keyName(code)}). Nimm eine andere, Zurück bricht ab.", "This key stays untouched (${keyName(code)}). Pick another one, Back cancels."); true }
                     }
                 }
                 .clip(RoundedCornerShape(12.dp))
@@ -620,18 +627,18 @@ private fun KeyCaptureDialog(onKey: (Int) -> Unit, onDismiss: () -> Unit) {
 private fun KeyBindingDialog(config: LauncherConfig, keyCode: Int, label: (String?) -> String, onDismiss: () -> Unit) {
     val b = KeyBindings.find(config, keyCode)
     var picking by remember { mutableStateOf<KeyPress?>(null) }
-    FoyerDialog("Taste ${keyName(keyCode)}", onDismiss, subtitle = "Welche App öffnet die Taste?") { first ->
-        SettingItem("Einmal drücken", Modifier.focusRequester(first), subtitle = label(b?.single), onClick = { picking = KeyPress.SINGLE })
-        SettingItem("Zweimal drücken", subtitle = label(b?.double), onClick = { picking = KeyPress.DOUBLE })
-        SettingItem("Lang drücken", subtitle = label(b?.long), onClick = { picking = KeyPress.LONG })
+    FoyerDialog(tr("Taste ${keyName(keyCode)}", "Key ${keyName(keyCode)}"), onDismiss, subtitle = tr("Welche App öffnet die Taste?", "Which app does the key open?")) { first ->
+        SettingItem(tr("Einmal drücken", "Press once"), Modifier.focusRequester(first), subtitle = label(b?.single), onClick = { picking = KeyPress.SINGLE })
+        SettingItem(tr("Zweimal drücken", "Press twice"), subtitle = label(b?.double), onClick = { picking = KeyPress.DOUBLE })
+        SettingItem(tr("Lang drücken", "Long press"), subtitle = label(b?.long), onClick = { picking = KeyPress.LONG })
         if (b != null) {
-            SettingItem("Belegung löschen", subtitle = "Die Taste macht wieder, was sie ohne Foyer macht", onClick = {
+            SettingItem(tr("Belegung löschen", "Remove assignment"), subtitle = tr("Die Taste macht wieder, was sie ohne Foyer macht", "The key does again what it does without Foyer"), onClick = {
                 edit { KeyBindings.remove(it, keyCode) }
                 onDismiss()
             })
         }
         Spacer(Modifier.height(12.dp))
-        FoyerButton("Fertig", onClick = onDismiss, primary = true)
+        FoyerButton(tr("Fertig", "Done"), onClick = onDismiss, primary = true)
     }
     picking?.let { press ->
         val current = when (press) { KeyPress.SINGLE -> b?.single; KeyPress.DOUBLE -> b?.double; KeyPress.LONG -> b?.long }
@@ -645,11 +652,11 @@ private fun KeyBindingDialog(config: LauncherConfig, keyCode: Int, label: (Strin
 @Composable
 private fun AppPickerDialog(current: String?, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
     val apps by FoyerGraph.appCatalog.apps.collectAsStateWithLifecycle()
-    FoyerDialog("App wählen", onDismiss) { first ->
+    FoyerDialog(tr("App wählen", "Choose app"), onDismiss) { first ->
         Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-            SettingItem("Nichts", Modifier.focusRequester(first), subtitle = if (current == null) "gewählt" else null, onClick = { onPick(null) })
+            SettingItem(tr("Nichts", "Nothing"), Modifier.focusRequester(first), subtitle = if (current == null) tr("gewählt", "selected") else null, onClick = { onPick(null) })
             apps.sortedBy { it.label.lowercase() }.forEach { app ->
-                SettingItem(app.label, subtitle = if (app.packageName == current) "gewählt" else null, onClick = { onPick(app.packageName) })
+                SettingItem(app.label, subtitle = if (app.packageName == current) tr("gewählt", "selected") else null, onClick = { onPick(app.packageName) })
             }
         }
     }
@@ -663,25 +670,25 @@ fun ColumnScope.PhoneSection() {
     val connected by FoyerGraph.link.connectedDevices.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var removing by remember { mutableStateOf<app.foyer.tv.core.PairedDevice?>(null) }
-    SettingItem("Mit Handy koppeln", subtitle = "QR-Code mit der Handy-Kamera scannen", onClick = {
-        context.startSafely(FoyerGraph.link.pairingIntent(context), "Die Kopplung ist in dieser Version noch nicht verfügbar.")
+    SettingItem(tr("Mit Handy koppeln", "Pair with phone"), subtitle = tr("QR-Code mit der Handy-Kamera scannen", "Scan the QR code with your phone camera"), onClick = {
+        context.startSafely(FoyerGraph.link.pairingIntent(context), tr("Die Kopplung ist in dieser Version noch nicht verfügbar.", "Pairing is not available in this version yet."))
     })
-    Group("Gekoppelte Geräte")
-    if (paired.isEmpty()) Note("Noch kein Handy gekoppelt.")
-    val dateFormat = remember { SimpleDateFormat("d. MMMM yyyy", Locale.GERMAN) }
+    Group(tr("Gekoppelte Geräte", "Paired devices"))
+    if (paired.isEmpty()) Note(tr("Noch kein Handy gekoppelt.", "No phone paired yet."))
+    val dateFormat = SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), app.foyer.protocol.I18n.locale)
     paired.forEach { device ->
         val online = connected.any { it.fingerprint == device.fingerprint }
         SettingItem(
             device.name,
-            subtitle = (if (online) "Verbunden · " else "") + "gekoppelt am " + dateFormat.format(Date(device.pairedAtEpochMs)),
+            subtitle = (if (online) tr("Verbunden · ", "Connected · ") else "") + tr("gekoppelt am ", "paired on ") + dateFormat.format(Date(device.pairedAtEpochMs)),
             onClick = { removing = device },
-        ) { Text("Entfernen", style = FoyerType.Small) }
+        ) { Text(tr("Entfernen", "Remove"), style = FoyerType.Small) }
     }
     removing?.let { device ->
-        FoyerDialog("Gerät entfernen?", onDismiss = { removing = null }, subtitle = "„${device.name}“ muss danach neu gekoppelt werden.") { first ->
+        FoyerDialog(tr("Gerät entfernen?", "Remove device?"), onDismiss = { removing = null }, subtitle = tr("„${device.name}“ muss danach neu gekoppelt werden.", "\"${device.name}\" will need to pair again.")) { first ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FoyerButton("Abbrechen", modifier = Modifier.focusRequester(first), onClick = { removing = null })
-                FoyerButton("Entfernen", primary = true, onClick = {
+                FoyerButton(tr("Abbrechen", "Cancel"), modifier = Modifier.focusRequester(first), onClick = { removing = null })
+                FoyerButton(tr("Entfernen", "Remove"), primary = true, onClick = {
                     HomeModule.scope.launch { FoyerGraph.link.unpair(device.fingerprint) }
                     removing = null
                 })
@@ -698,8 +705,8 @@ fun ColumnScope.AboutSection() {
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
-    SettingItem("Foyer $version", subtitle = "Werbefrei. Lokal im Heimnetz. Ohne Konto.")
-    SettingItem("Einrichtung erneut zeigen", subtitle = "Bedienungshilfe und Handy-Kopplung", onClick = {
+    SettingItem("Foyer $version", subtitle = tr("Werbefrei. Lokal im Heimnetz. Ohne Konto.", "Ad-free. Local in your home network. No account."))
+    SettingItem(tr("Einrichtung erneut zeigen", "Show setup again"), subtitle = tr("Bedienungshilfe und Handy-Kopplung", "Accessibility service and phone pairing"), onClick = {
         context.startActivity(Intent(context, OnboardingActivity::class.java))
     })
 }

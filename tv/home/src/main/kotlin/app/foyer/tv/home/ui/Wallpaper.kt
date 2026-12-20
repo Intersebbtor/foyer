@@ -1,5 +1,7 @@
 package app.foyer.tv.home.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -43,10 +45,10 @@ data class GradientPreset(
 )
 
 val GradientPresets = listOf(
-    GradientPreset("dusk", "Dämmerung", listOf(Color(0xFF231C30), Color(0xFF15131C), Color(0xFF0C0C10)), Color(0x33F2A65A), Offset(0.85f, 0.05f)),
-    GradientPreset("ember", "Glut", listOf(Color(0xFF2C1913), Color(0xFF180F0D), Color(0xFF0B0908)), Color(0x40E2753C), Offset(0.12f, 0.95f)),
-    GradientPreset("ocean", "Ozean", listOf(Color(0xFF0E2230), Color(0xFF0B161E), Color(0xFF080B0F)), Color(0x2E3E9AB5), Offset(0.8f, 0.9f)),
-    GradientPreset("graphite", "Graphit", listOf(Color(0xFF23252B), Color(0xFF16171B), Color(0xFF0E0F12)), Color(0x14FFFFFF), Offset(0.5f, 0.0f)),
+    GradientPreset("dusk", tr("Dämmerung", "Twilight"), listOf(Color(0xFF231C30), Color(0xFF15131C), Color(0xFF0C0C10)), Color(0x33F2A65A), Offset(0.85f, 0.05f)),
+    GradientPreset("ember", tr("Glut", "Ember"), listOf(Color(0xFF2C1913), Color(0xFF180F0D), Color(0xFF0B0908)), Color(0x40E2753C), Offset(0.12f, 0.95f)),
+    GradientPreset("ocean", tr("Ozean", "Ocean"), listOf(Color(0xFF0E2230), Color(0xFF0B161E), Color(0xFF080B0F)), Color(0x2E3E9AB5), Offset(0.8f, 0.9f)),
+    GradientPreset("graphite", tr("Graphit", "Graphite"), listOf(Color(0xFF23252B), Color(0xFF16171B), Color(0xFF0E0F12)), Color(0x14FFFFFF), Offset(0.5f, 0.0f)),
 )
 
 fun presetFor(id: String): GradientPreset = GradientPresets.firstOrNull { it.id == id } ?: GradientPresets.first()

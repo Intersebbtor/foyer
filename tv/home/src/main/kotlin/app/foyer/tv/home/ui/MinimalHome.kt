@@ -1,5 +1,7 @@
 package app.foyer.tv.home.ui
 
+import app.foyer.protocol.tr
+
 import android.graphics.BlurMaskFilter
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -192,7 +194,7 @@ private fun MinimalRows(
         ) {
             if (rows.all { it.items.isEmpty() }) {
                 Text(
-                    "Apps werden geladen …",
+                    tr("Apps werden geladen …", "Loading apps …"),
                     style = FoyerType.BodyMuted.copy(shadow = ShadowText),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -338,7 +340,7 @@ private fun PillRow(
         }
         if (row.items.isEmpty()) {
             Text(
-                if (row.kind == RowKind.FAVORITES) "Halte OK auf einer App gedrückt und wähle „Zu Favoriten hinzufügen“." else "Noch leer.",
+                if (row.kind == RowKind.FAVORITES) tr("Halte OK auf einer App gedrückt und wähle „Zu Favoriten hinzufügen“.", "Hold OK on an app and choose \"Add to favorites\".") else tr("Noch leer.", "Empty so far."),
                 style = FoyerType.BodyMuted.copy(color = FoyerTokens.Text.copy(alpha = 0.8f), shadow = ShadowText),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().height(rowHeight).padding(top = rowHeight / 2 - 12.dp),

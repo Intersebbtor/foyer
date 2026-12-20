@@ -61,6 +61,7 @@ class FoyerTvSession internal constructor(
     private val connection: ClientConnection,
     private val options: ClientOptions,
     private val stateFlow: MutableStateFlow<SessionState>,
+    override val tvAppVersion: String = "",
 ) : TvSession {
     override val state: StateFlow<SessionState> = stateFlow.asStateFlow()
     override val events: SharedFlow<TvEvent> = connection.events

@@ -1,5 +1,7 @@
 package app.foyer.companion.ui
 
+import app.foyer.protocol.tr
+
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -82,25 +84,25 @@ fun FilesScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            ScreenTitle("Dateien", Modifier.padding(horizontal = 0.dp)) {
-                IconButton(vm::refreshFiles, enabled = connected) { Icon(Icons.Rounded.Refresh, "Aktualisieren") }
+            ScreenTitle(tr("Dateien", "Files"), Modifier.padding(horizontal = 0.dp)) {
+                IconButton(vm::refreshFiles, enabled = connected) { Icon(Icons.Rounded.Refresh, tr("Aktualisieren", "Refresh")) }
             }
         }
-        if (!connected) item { ErrorCard("Nicht mit dem Fernseher verbunden. Dateien lassen sich erst senden, wenn die Verbindung steht.") }
+        if (!connected) item { ErrorCard(tr("Nicht mit dem Fernseher verbunden. Dateien lassen sich erst senden, wenn die Verbindung steht.", "Not connected to the TV. You can send files once the connection is up.")) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilledTonalButton(
                     { pickFiles.launch(arrayOf("*/*")) }, Modifier.weight(1f).height(56.dp), enabled = connected,
                     shape = MaterialTheme.shapes.medium,
-                ) { Icon(Icons.Rounded.UploadFile, null); Spacer(Modifier.width(8.dp)); Text("Dateien senden") }
+                ) { Icon(Icons.Rounded.UploadFile, null); Spacer(Modifier.width(8.dp)); Text(tr("Dateien senden", "Send files")) }
                 FilledTonalButton(
                     { pickWallpaper.launch(arrayOf("image/*")) }, Modifier.weight(1f).height(56.dp), enabled = connected,
                     shape = MaterialTheme.shapes.medium,
-                ) { Icon(Icons.Rounded.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text("Als Hintergrund") }
+                ) { Icon(Icons.Rounded.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text(tr("Als Hintergrund", "As wallpaper")) }
             }
         }
         item {
-            Text("Tipp: In jeder App über „Teilen“ und „Foyer“ direkt an den Fernseher senden.",
+            Text(tr("Tipp: In jeder App über „Teilen“ und „Foyer“ direkt an den Fernseher senden.", "Tip: in any app, use \"Share\" → \"Foyer\" to send straight to the TV."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp))
         }
@@ -108,18 +110,18 @@ fun FilesScreen(vm: AppViewModel) {
         if (transfers.isNotEmpty()) {
             item {
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { SectionLabel("Übertragungen") }
+                    Box(Modifier.weight(1f)) { SectionLabel(tr("Übertragungen", "Transfers")) }
                     if (transfers.any { it.state == TransferState.Done || it.state == TransferState.Failed })
-                        TextButton(vm::clearFinishedTransfers) { Text("Fertige entfernen") }
+                        TextButton(vm::clearFinishedTransfers) { Text(tr("Fertige entfernen", "Clear finished")) }
                 }
             }
             items(transfers.reversed(), key = { it.id }) { TransferCard(it) }
         }
 
-        item { Spacer(Modifier.height(4.dp)); SectionLabel("Auf dem Fernseher (Download/Foyer)") }
+        item { Spacer(Modifier.height(4.dp)); SectionLabel(tr("Auf dem Fernseher (Download/Foyer)", "On the TV (Download/Foyer)")) }
         if (files.isEmpty()) {
             item {
-                Text(if (connected) "Noch keine Dateien empfangen." else "Keine Daten.",
+                Text(if (connected) tr("Noch keine Dateien empfangen.", "No files received yet.") else tr("Keine Daten.", "No data."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
             }
         }
@@ -132,10 +134,10 @@ fun FilesScreen(vm: AppViewModel) {
     deleting?.let { f ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("„${f.name}“ löschen?") },
-            text = { Text("Die Datei wird vom Fernseher gelöscht. Auf dem Handy bleibt sie erhalten.") },
-            confirmButton = { TextButton({ vm.deleteFile(f); deleting = null }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ deleting = null }) { Text("Abbrechen") } },
+            title = { Text(tr("„${f.name}“ löschen?", "Delete \"${f.name}\"?")) },
+            text = { Text(tr("Die Datei wird vom Fernseher gelöscht. Auf dem Handy bleibt sie erhalten.", "The file is deleted from the TV. It stays on your phone.")) },
+            confirmButton = { TextButton({ vm.deleteFile(f); deleting = null }) { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
 
@@ -143,18 +145,18 @@ fun FilesScreen(vm: AppViewModel) {
         val firstIsImage = remember(share) { ctx.contentResolver.getType(share.first())?.startsWith("image/") == true }
         AlertDialog(
             onDismissRequest = vm::dismissShare,
-            title = { Text(if (share.size == 1) "Datei an Fernseher senden?" else "${share.size} Dateien an Fernseher senden?") },
+            title = { Text(if (share.size == 1) tr("Datei an Fernseher senden?", "Send file to the TV?") else tr("${share.size} Dateien an Fernseher senden?", "Send ${share.size} files to the TV?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!connected) ErrorCard("Nicht mit dem Fernseher verbunden.")
-                    Text("Sie landen im Ordner Download/Foyer auf dem Fernseher.")
+                    if (!connected) ErrorCard(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
+                    Text(tr("Sie landen im Ordner Download/Foyer auf dem Fernseher.", "They go to the Download/Foyer folder on the TV."))
                 }
             },
-            confirmButton = { TextButton({ vm.sendShared(FileTarget.INBOX) }, enabled = connected) { Text("Senden") } },
+            confirmButton = { TextButton({ vm.sendShared(FileTarget.INBOX) }, enabled = connected) { Text(tr("Senden", "Send")) } },
             dismissButton = {
                 Row {
-                    if (share.size == 1 && firstIsImage) TextButton({ vm.sendShared(FileTarget.WALLPAPER) }, enabled = connected) { Text("Als Hintergrund") }
-                    TextButton(vm::dismissShare) { Text("Abbrechen") }
+                    if (share.size == 1 && firstIsImage) TextButton({ vm.sendShared(FileTarget.WALLPAPER) }, enabled = connected) { Text(tr("Als Hintergrund", "As wallpaper")) }
+                    TextButton(vm::dismissShare) { Text(tr("Abbrechen", "Cancel")) }
                 }
             },
         )
@@ -170,26 +172,26 @@ private fun TransferCard(t: Transfer) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t.name, Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                 when (t.state) {
-                    TransferState.Done -> Icon(Icons.Rounded.CheckCircle, "Fertig", tint = FoyerColors.Success)
+                    TransferState.Done -> Icon(Icons.Rounded.CheckCircle, tr("Fertig", "Done"), tint = FoyerColors.Success)
                     else -> {}
                 }
             }
             when (t.state) {
                 TransferState.Queued -> {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("Wartet …", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Wartet …", "Waiting …"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TransferState.Running -> {
                     if (t.size > 0) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(
-                        if (t.size > 0) "${formatSize(t.sent)} von ${formatSize(t.size)} (${(progress * 100).toInt()} %)" else formatSize(t.sent),
+                        if (t.size > 0) tr("${formatSize(t.sent)} von ${formatSize(t.size)} (${(progress * 100).toInt()} %)", "${formatSize(t.sent)} of ${formatSize(t.size)} (${(progress * 100).toInt()} %)") else formatSize(t.sent),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 TransferState.Done -> Text(
-                    (if (t.target == FileTarget.WALLPAPER) "Als Hintergrund gesetzt" else "Gesendet") + " · ${formatSize(if (t.size > 0) t.size else t.sent)}",
+                    (if (t.target == FileTarget.WALLPAPER) tr("Als Hintergrund gesetzt", "Set as wallpaper") else tr("Gesendet", "Sent")) + " · ${formatSize(if (t.size > 0) t.size else t.sent)}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TransferState.Failed -> Text(t.error ?: "Fehlgeschlagen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                TransferState.Failed -> Text(t.error ?: tr("Fehlgeschlagen", "Failed"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -216,19 +218,19 @@ private fun FileCard(f: ReceivedFile, status: InstallStatus?, connected: Boolean
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 when (status?.state) {
-                    InstallState.PENDING -> Text("Installation läuft … am Fernseher bestätigen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    InstallState.SUCCESS -> Text("Installiert", style = MaterialTheme.typography.bodySmall, color = FoyerColors.Success)
-                    InstallState.FAILURE -> Text("Installation fehlgeschlagen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    InstallState.PENDING -> Text(tr("Installation läuft … am Fernseher bestätigen", "Installing … confirm on the TV"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    InstallState.SUCCESS -> Text(tr("Installiert", "Installed"), style = MaterialTheme.typography.bodySmall, color = FoyerColors.Success)
+                    InstallState.FAILURE -> Text(tr("Installation fehlgeschlagen", "Installation failed"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     null -> {}
                 }
             }
-            if (f.isApk) TextButton(onInstall, enabled = connected && status?.state != InstallState.PENDING) { Text("Installieren") }
+            if (f.isApk) TextButton(onInstall, enabled = connected && status?.state != InstallState.PENDING) { Text(tr("Installieren", "Install")) }
             Box {
-                IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "Mehr") }
+                IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, tr("Mehr", "More")) }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("Am Fernseher öffnen") }, enabled = connected, onClick = { menu = false; onOpen() })
+                    DropdownMenuItem(text = { Text(tr("Am Fernseher öffnen", "Open on the TV")) }, enabled = connected, onClick = { menu = false; onOpen() })
                     DropdownMenuItem(
-                        text = { Text("Löschen", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) },
                         leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
                         enabled = connected, onClick = { menu = false; onDelete() },
                     )

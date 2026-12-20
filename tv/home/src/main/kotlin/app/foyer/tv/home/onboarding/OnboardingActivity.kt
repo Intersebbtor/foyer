@@ -1,5 +1,7 @@
 package app.foyer.tv.home.onboarding
 
+import app.foyer.protocol.tr
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -59,7 +61,7 @@ import app.foyer.tv.home.ui.parseAccent
 class OnboardingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { OnboardingScreen(onDone = ::complete) }
+        setContent { app.foyer.tv.core.Localized { OnboardingScreen(onDone = ::complete) } }
     }
 
     private fun complete() {
@@ -123,7 +125,7 @@ private fun StepFrame(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Text("Schritt ${index + 1} von 2", style = FoyerType.Small)
+            Text(tr("Schritt ${index + 1} von 2", "Step ${index + 1} of 2"), style = FoyerType.Small)
         }
         Spacer(Modifier.height(14.dp))
         Text(title, style = FoyerType.Title)
@@ -141,17 +143,17 @@ private fun AccessibilityStep(onNext: () -> Unit) {
     val first = remember { FocusRequester() }
     StepFrame(
         0,
-        "Home-Taste übernehmen",
-        "Damit die Home-Taste der Fernbedienung Foyer öffnet, braucht Foyer die Bedienungshilfe „Foyer“. " +
-            "Sie erkennt, welche App vorne ist, und lässt dein Handy Text eingeben. Nichts verlässt dein Heimnetz.",
+        tr("Home-Taste übernehmen", "Take over the Home button"),
+        tr("Damit die Home-Taste der Fernbedienung Foyer öffnet, braucht Foyer die Bedienungshilfe „Foyer“. ", "For the remote's Home button to open Foyer, Foyer needs the accessibility service \"Foyer\". ") +
+            tr("Sie erkennt, welche App vorne ist, und lässt dein Handy Text eingeben. Nichts verlässt dein Heimnetz.", "It sees which app is in front and lets your phone type text. Nothing leaves your home network."),
     ) {
         if (!enabled) {
             listOf(
-                "„Einstellungen öffnen“ wählen",
-                "Falls nötig: Geräteeinstellungen → Bedienungshilfen",
-                "In der Liste „Foyer“ auswählen",
-                "Einschalten und mit OK bestätigen",
-                "Mit der Zurück-Taste hierher zurückkehren",
+                tr("„Einstellungen öffnen“ wählen", "Choose \"Open settings\""),
+                tr("Falls nötig: Geräteeinstellungen → Bedienungshilfen", "If needed: Device Preferences → Accessibility"),
+                tr("In der Liste „Foyer“ auswählen", "Select \"Foyer\" in the list"),
+                tr("Einschalten und mit OK bestätigen", "Turn it on and confirm with OK"),
+                tr("Mit der Zurück-Taste hierher zurückkehren", "Come back here with the Back button"),
             ).forEachIndexed { i, text -> NumberedLine(i + 1, text) }
             Spacer(Modifier.height(18.dp))
         }
@@ -159,20 +161,20 @@ private fun AccessibilityStep(onNext: () -> Unit) {
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (enabled) {
-                FoyerButton("Weiter", primary = true, onClick = onNext, modifier = Modifier.focusRequester(first))
+                FoyerButton(tr("Weiter", "Next"), primary = true, onClick = onNext, modifier = Modifier.focusRequester(first))
             } else {
                 FoyerButton(
-                    "Einstellungen öffnen",
+                    tr("Einstellungen öffnen", "Open settings"),
                     primary = true,
                     modifier = Modifier.focusRequester(first),
                     onClick = {
                         context.startSafely(
                             FoyerGraph.homeTakeover.accessibilitySettingsIntent(),
-                            "Die Einstellungen für Bedienungshilfen lassen sich nicht öffnen.",
+                            tr("Die Einstellungen für Bedienungshilfen lassen sich nicht öffnen.", "The accessibility settings cannot be opened."),
                         )
                     },
                 )
-                FoyerButton("Später", onClick = onNext)
+                FoyerButton(tr("Später", "Later"), onClick = onNext)
             }
         }
     }
@@ -186,25 +188,25 @@ private fun PairingStep(onDone: () -> Unit) {
     val first = remember { FocusRequester() }
     StepFrame(
         1,
-        "Mit dem Handy koppeln",
-        "Mit der App „Foyer Companion“ ordnest du Reihen, tippst Text am Handy und schickst Dateien oder " +
-            "Hintergrundbilder. Ohne Konto, nur im Heimnetz. Du kannst das auch später in den Einstellungen tun.",
+        tr("Mit dem Handy koppeln", "Pair with your phone"),
+        tr("Mit der App „Foyer Companion“ ordnest du Reihen, tippst Text am Handy und schickst Dateien oder ", "With the \"Foyer Companion\" app you arrange rows, type text on your phone and send files or ") +
+            tr("Hintergrundbilder. Ohne Konto, nur im Heimnetz. Du kannst das auch später in den Einstellungen tun.", "wallpapers. No account, home network only. You can also do this later in the settings."),
     ) {
         if (paired.isNotEmpty()) {
-            StatusChip(true, okText = "Gekoppelt mit ${paired.first().name}")
+            StatusChip(true, okText = tr("Gekoppelt mit ${paired.first().name}", "Paired with ${paired.first().name}"))
             Spacer(Modifier.height(26.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (paired.isEmpty()) {
-                FoyerButton("Jetzt koppeln", primary = true, modifier = Modifier.focusRequester(first), onClick = {
+                FoyerButton(tr("Jetzt koppeln", "Pair now"), primary = true, modifier = Modifier.focusRequester(first), onClick = {
                     context.startSafely(
                         FoyerGraph.link.pairingIntent(context),
-                        "Die Kopplung ist in dieser Version noch nicht verfügbar.",
+                        tr("Die Kopplung ist in dieser Version noch nicht verfügbar.", "Pairing is not available in this version yet."),
                     )
                 })
-                FoyerButton("Überspringen", onClick = onDone)
+                FoyerButton(tr("Überspringen", "Skip"), onClick = onDone)
             } else {
-                FoyerButton("Fertig", primary = true, modifier = Modifier.focusRequester(first), onClick = onDone)
+                FoyerButton(tr("Fertig", "Done"), primary = true, modifier = Modifier.focusRequester(first), onClick = onDone)
             }
         }
     }
@@ -224,7 +226,7 @@ private fun NumberedLine(n: Int, text: String) {
 }
 
 @Composable
-private fun StatusChip(ok: Boolean, okText: String = "Bedienungshilfe ist aktiv") {
+private fun StatusChip(ok: Boolean, okText: String = tr("Bedienungshilfe ist aktiv", "Accessibility service is on")) {
     val color = if (ok) Color(0xFF7BD389) else FoyerTokens.TextMuted
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.3f))
@@ -233,6 +235,6 @@ private fun StatusChip(ok: Boolean, okText: String = "Bedienungshilfe ist aktiv"
     ) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(10.dp))
-        Text(if (ok) okText else "Noch nicht aktiv", style = FoyerType.Small.copy(color = FoyerTokens.Text))
+        Text(if (ok) okText else tr("Noch nicht aktiv", "Not on yet"), style = FoyerType.Small.copy(color = FoyerTokens.Text))
     }
 }

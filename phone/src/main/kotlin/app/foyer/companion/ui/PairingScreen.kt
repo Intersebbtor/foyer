@@ -1,5 +1,7 @@
 package app.foyer.companion.ui
 
+import app.foyer.protocol.tr
+
 import android.content.Intent
 import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
@@ -59,15 +61,15 @@ fun PairingScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(vm::closePairing) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück") }
-            Text("Fernseher koppeln", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            IconButton(vm::closePairing) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Zurück", "Back")) }
+            Text(tr("Fernseher koppeln", "Pair TV"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
         when (val s = state) {
             is PairState.Working -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { BusyBox(s.text) }
             is PairState.Check -> CheckCode(s.checkCode)
             is PairState.Failed -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 ErrorCard(s.message)
-                PrimaryButton("Nochmal versuchen", vm::openPairing)
+                PrimaryButton(tr("Nochmal versuchen", "Try again"), vm::openPairing)
             }
             PairState.Idle -> PairingForm(vm)
         }
@@ -82,18 +84,18 @@ private fun CheckCode(code: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Prüfcode", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("Prüfcode", "Verification code"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Text(spaced, fontSize = 52.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 4.sp)
         Spacer(Modifier.height(24.dp))
         Text(
-            "Auf dem Fernseher muss derselbe Code stehen. Bestätige ihn dort mit der Fernbedienung.",
+            tr("Auf dem Fernseher muss derselbe Code stehen. Bestätige ihn dort mit der Fernbedienung.", "The TV must show the same code. Confirm it there with the remote."),
             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(32.dp))
         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(12.dp))
-        Text("Warte auf Bestätigung am Fernseher …", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("Warte auf Bestätigung am Fernseher …", "Waiting for confirmation on the TV …"), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -120,29 +122,29 @@ private fun PairingForm(vm: AppViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.QrCodeScanner, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
-                    Text("Mit QR-Code (am schnellsten)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Mit QR-Code (am schnellsten)", "With QR code (fastest)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    "Am Fernseher: Foyer, Einstellungen, „Mit Handy koppeln“. Dann den QR-Code mit der Kamera-App scannen und den Link öffnen.",
+                    tr("Am Fernseher: Foyer, Einstellungen, „Mit Handy koppeln“. Dann den QR-Code mit der Kamera-App scannen und den Link öffnen.", "On the TV: Foyer, Settings, \"Pair with phone\". Then scan the QR code with your camera app and open the link."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedButton({
                     cameraFailed = !runCatching {
                         ctx.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }.isSuccess
-                }) { Text("Kamera öffnen") }
-                if (cameraFailed) Text("Keine Kamera-App gefunden. Öffne sie selbst.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }) { Text(tr("Kamera öffnen", "Open camera")) }
+                if (cameraFailed) Text(tr("Keine Kamera-App gefunden. Öffne sie selbst.", "No camera app found. Please open it yourself."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
 
         Spacer(Modifier.height(4.dp))
-        SectionLabel("Oder mit Code")
-        Text("Im Heimnetz gefundene Fernseher", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
+        SectionLabel(tr("Oder mit Code", "Or with a code"))
+        Text(tr("Im Heimnetz gefundene Fernseher", "TVs found in your home network"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
         if (found.isEmpty()) {
             Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))
-                Text("Suche läuft … Wird nichts gefunden, gib die IP-Adresse unten ein.",
+                Text(tr("Suche läuft … Wird nichts gefunden, gib die IP-Adresse unten ein.", "Searching … If nothing shows up, enter the IP address below."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -169,7 +171,7 @@ private fun PairingForm(vm: AppViewModel) {
         Text("IP-Adresse", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                host, { host = it.trim() }, Modifier.weight(1f), label = { Text("Adresse, z. B. 192.168.1.20") }, singleLine = true,
+                host, { host = it.trim() }, Modifier.weight(1f), label = { Text(tr("Adresse, z. B. 192.168.1.20", "Address, e.g. 192.168.1.20")) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
             OutlinedTextField(
@@ -179,10 +181,10 @@ private fun PairingForm(vm: AppViewModel) {
         }
         OutlinedTextField(
             code, { code = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(),
-            label = { Text("6-stelliger Code vom Fernseher") }, singleLine = true,
+            label = { Text(tr("6-stelliger Code vom Fernseher", "6-digit code from the TV")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
         )
-        PrimaryButton("Koppeln", { vm.pairViaCode(host, portValue ?: FoyerLink.DEFAULT_PORT, code) }, enabled = canPair)
+        PrimaryButton(tr("Koppeln", "Pair"), { vm.pairViaCode(host, portValue ?: FoyerLink.DEFAULT_PORT, code) }, enabled = canPair)
         Spacer(Modifier.height(24.dp))
     }
 }

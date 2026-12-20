@@ -1,5 +1,7 @@
 package app.foyer.tv.system
 
+import app.foyer.protocol.tr
+
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -34,9 +36,9 @@ internal class ApkInstallerImpl(private val context: Context, private val store:
 
     override suspend fun install(name: String) = withContext(Dispatchers.IO) {
         val file = store.fileEntry(name)
-        if (file == null) { fail(name, "Datei nicht gefunden"); return@withContext }
-        if (!file.isApk) { fail(name, "Das ist keine APK-Datei"); return@withContext }
-        if (!canInstall()) { fail(name, "Die Erlaubnis \"Unbekannte Apps installieren\" fehlt"); return@withContext }
+        if (file == null) { fail(name, tr("Datei nicht gefunden", "File not found")); return@withContext }
+        if (!file.isApk) { fail(name, tr("Das ist keine APK-Datei", "This is not an APK file")); return@withContext }
+        if (!canInstall()) { fail(name, tr("Die Erlaubnis \"Unbekannte Apps installieren\" fehlt", "The permission \"Install unknown apps\" is missing")); return@withContext }
 
         val installer = context.packageManager.packageInstaller
         var sessionId = -1
@@ -47,7 +49,7 @@ internal class ApkInstallerImpl(private val context: Context, private val store:
             }
             sessionId = installer.createSession(params)
             installer.openSession(sessionId).use { session ->
-                val input = store.openInput(file.name) ?: throw java.io.IOException("Datei nicht lesbar")
+                val input = store.openInput(file.name) ?: throw java.io.IOException(tr("Datei nicht lesbar", "File not readable"))
                 input.use { src ->
                     session.openWrite("base.apk", 0, file.size).use { out ->
                         src.copyTo(out, 64 * 1024)
@@ -63,11 +65,11 @@ internal class ApkInstallerImpl(private val context: Context, private val store:
                 )
                 session.commit(pi.intentSender)
             }
-            InstallEvents.flow.tryEmit(InstallStatus(file.name, InstallState.PENDING, "Installation gestartet"))
+            InstallEvents.flow.tryEmit(InstallStatus(file.name, InstallState.PENDING, tr("Installation gestartet", "Installation started")))
         } catch (e: Exception) {
             Log.w(TAG, "install failed", e)
             if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
-            fail(file.name, e.message ?: "Installation fehlgeschlagen")
+            fail(file.name, e.message ?: tr("Installation fehlgeschlagen", "Installation failed"))
         }
     }
 
@@ -89,25 +91,25 @@ class InstallResultReceiver : BroadcastReceiver() {
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                 if (confirm != null) {
                     runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        .onFailure { InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.FAILURE, "Dialog konnte nicht geöffnet werden")) }
+                        .onFailure { InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.FAILURE, tr("Dialog konnte nicht geöffnet werden", "Dialog could not be opened"))) }
                 }
-                InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.PENDING, "Warte auf Bestätigung am Fernseher"))
+                InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.PENDING, tr("Warte auf Bestätigung am Fernseher", "Waiting for confirmation on the TV")))
             }
             PackageInstaller.STATUS_SUCCESS ->
-                InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.SUCCESS, "Installiert"))
+                InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.SUCCESS, tr("Installiert", "Installed")))
             else ->
                 InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.FAILURE, describe(code, msg)))
         }
     }
 
     private fun describe(code: Int, msg: String): String = when (code) {
-        PackageInstaller.STATUS_FAILURE_ABORTED -> "Abgebrochen"
-        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Vom System blockiert"
-        PackageInstaller.STATUS_FAILURE_CONFLICT -> "Konflikt mit einer installierten App (andere Signatur?)"
-        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "APK passt nicht zu diesem Gerät"
-        PackageInstaller.STATUS_FAILURE_INVALID -> "APK ist ungültig"
-        PackageInstaller.STATUS_FAILURE_STORAGE -> "Zu wenig Speicherplatz"
-        else -> msg.ifBlank { "Installation fehlgeschlagen" }
+        PackageInstaller.STATUS_FAILURE_ABORTED -> tr("Abgebrochen", "Cancelled")
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> tr("Vom System blockiert", "Blocked by the system")
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> tr("Konflikt mit einer installierten App (andere Signatur?)", "Conflict with an installed app (different signature?)")
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> tr("APK passt nicht zu diesem Gerät", "APK does not fit this device")
+        PackageInstaller.STATUS_FAILURE_INVALID -> tr("APK ist ungültig", "APK is invalid")
+        PackageInstaller.STATUS_FAILURE_STORAGE -> tr("Zu wenig Speicherplatz", "Not enough storage")
+        else -> msg.ifBlank { tr("Installation fehlgeschlagen", "Installation failed") }
     }
 
     companion object {

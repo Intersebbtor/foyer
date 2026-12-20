@@ -1,5 +1,7 @@
 package app.foyer.tv.home.settings
 
+import app.foyer.protocol.tr
+
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -56,15 +58,19 @@ import app.foyer.tv.home.ui.lerpColor
 import app.foyer.tv.home.ui.parseAccent
 import app.foyer.tv.home.ui.rememberFocusState
 
-enum class Section(val title: String, val summary: String) {
-    ROWS("Reihen", "Reihenfolge, Namen, Kategorien"),
-    BACKGROUND("Hintergrund", "Verlauf, eigenes Foto oder wechselnde Fotos"),
-    LOOK("Darstellung", "Layout, Kachelgröße, Farbe"),
-    CONTENT("Inhalts-Zeilen", "Vorschauen anderer Apps"),
-    HIDDEN("Ausgeblendete Apps", "Wieder einblenden"),
-    HOME("Tasten", "Home-Taste und eigene Tasten"),
-    PHONE("Handy", "Koppeln und verwalten"),
-    ABOUT("Über Foyer", "Version, Einrichtung"),
+enum class Section(private val titleText: () -> String, private val summaryText: () -> String) {
+    ROWS({ tr("Reihen", "Rows") }, { tr("Reihenfolge, Namen, Kategorien", "Order, names, categories") }),
+    BACKGROUND({ tr("Hintergrund", "Background") }, { tr("Verlauf, eigenes Foto oder wechselnde Fotos", "Gradient, your own photo or rotating photos") }),
+    LOOK({ tr("Darstellung", "Appearance") }, { tr("Sprache, Layout, Kachelgröße, Farbe", "Language, layout, tile size, color") }),
+    CONTENT({ tr("Inhalts-Zeilen", "Content rows") }, { tr("Vorschauen anderer Apps", "Previews from other apps") }),
+    HIDDEN({ tr("Ausgeblendete Apps", "Hidden apps") }, { tr("Wieder einblenden", "Show again") }),
+    HOME({ tr("Tasten", "Keys") }, { tr("Home-Taste und eigene Tasten", "Home button and own keys") }),
+    PHONE({ tr("Handy", "Phone") }, { tr("Koppeln und verwalten", "Pair and manage") }),
+    ABOUT({ tr("Über Foyer", "About Foyer") }, { tr("Version, Einrichtung", "Version, setup") }),
+    ;
+
+    val title: String get() = titleText()
+    val summary: String get() = summaryText()
 }
 
 @Composable
@@ -91,7 +97,7 @@ fun SettingsScreen(onClose: () -> Unit) {
             ) {
                 Column(Modifier.width(260.dp).fillMaxHeight()) {
                     Spacer(Modifier.height(18.dp))
-                    Text("Einstellungen", style = FoyerType.Title)
+                    Text(tr("Einstellungen", "Settings"), style = FoyerType.Title)
                     Spacer(Modifier.height(14.dp))
                     Column(
                         Modifier.focusRestorer(navRequesters.getValue(section)),
@@ -108,8 +114,8 @@ fun SettingsScreen(onClose: () -> Unit) {
                         val context = rememberContext()
                         Spacer(Modifier.height(4.dp))
                         // Since Foyer replaced the Google launcher, this is the way into the system settings.
-                        LinkItem("Android-Einstellungen ↗") {
-                            context.startSafely(Intent(android.provider.Settings.ACTION_SETTINGS), "Android-Einstellungen nicht gefunden")
+                        LinkItem(tr("Android-Einstellungen ↗", "Android settings ↗")) {
+                            context.startSafely(Intent(android.provider.Settings.ACTION_SETTINGS), tr("Android-Einstellungen nicht gefunden", "Android settings not found"))
                         }
                     }
                 }

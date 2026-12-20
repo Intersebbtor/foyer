@@ -1,5 +1,7 @@
 package app.foyer.tv.home.ui
 
+import app.foyer.protocol.tr
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -99,7 +101,7 @@ fun HomeScreen(state: HomeState, onOpenSettings: () -> Unit, onLaunchFailed: (St
             val first = latestRows.firstOrNull { it.items.isNotEmpty() }
             if (first != null) down = state.rowRequester(first.id)
         }
-    val connectedName = connected.firstOrNull()?.name?.let { "$it verbunden" }
+    val connectedName = connected.firstOrNull()?.name?.let { tr("$it verbunden", "$it connected") }
 
     FoyerTheme(parseAccent(config.accentColor)) {
         if (minimal) {
@@ -250,7 +252,7 @@ private fun RowsList(
         ) {
             if (rows.all { it.items.isEmpty() }) {
                 Text(
-                    "Apps werden geladen …",
+                    tr("Apps werden geladen …", "Loading apps …"),
                     style = FoyerType.BodyMuted,
                     modifier = Modifier.padding(horizontal = FoyerTokens.OverscanHorizontal, vertical = 24.dp),
                 )
@@ -333,8 +335,8 @@ private fun HomeRowView(row: HomeRow, state: HomeState, shown: Set<String>, posi
 @Composable
 private fun EmptyRowHint(row: HomeRow) {
     val text = when (row.kind) {
-        RowKind.FAVORITES -> "Halte OK auf einer App gedrückt und wähle „Zu Favoriten hinzufügen“."
-        else -> "Noch leer."
+        RowKind.FAVORITES -> tr("Halte OK auf einer App gedrückt und wähle „Zu Favoriten hinzufügen“.", "Hold OK on an app and choose \"Add to favorites\".")
+        else -> tr("Noch leer.", "Empty so far.")
     }
     Text(
         text,

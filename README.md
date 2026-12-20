@@ -34,6 +34,7 @@ It is built for the NVIDIA SHIELD TV and should run on any Android TV 11+ device
 - **Home button takeover**: pressing Home opens Foyer instead of the stock launcher.
 - **Own key bindings**: give any remote button (for example the Netflix button) a new job: open an app on a single, double or long press.
 - **Hide apps** you never use; everything else stays one click away.
+- **English or German**: follows the device language, or pick one in Settings → Appearance.
 - **Optional Stremio integration**: a "continue watching" row with posters, from Stremio's local history or your Stremio account. Hidden when Stremio is not installed.
 
 **On the phone (companion app)**
@@ -43,6 +44,7 @@ It is built for the NVIDIA SHIELD TV and should run on any Android TV 11+ device
 - **Arrange the launcher** with drag and drop, pick the wallpaper, change the look.
 - **Send files** to the TV, including APKs to install.
 - **Share to TV**: share an IMDb or Stremio link from any phone app and it opens on the TV.
+- **Update the TV from the phone**: the companion carries the matching TV app. When the TV runs an older Foyer, one tap sends the update over your home network and starts the installer on the TV.
 
 <p align="center">
   <img src="docs/images/phone-remote.jpg" alt="Remote control on the phone" height="420">
@@ -92,6 +94,12 @@ adb install foyer-tv.apk
 
 **3. Install the companion app** on your phone, open it and scan the QR code from Foyer's settings (Settings → Phone → Pair).
 
+### Updates
+
+Update the **companion app** on your phone, for example automatically with [Obtainium](https://github.com/ImranR98/Obtainium) (add this repository, filter APKs by `foyer-companion`).
+Then open the companion's **TV** tab: if the TV runs an older Foyer, tap **Update TV** and confirm the installer on the TV.
+The TV needs the permission "Install unknown apps" for Foyer once; it asks the first time.
+
 Foyer does not remove or disable the stock launcher. Uninstall Foyer and everything is as before.
 
 ### Reddit wallpaper (optional)
@@ -129,7 +137,7 @@ Foyer uses only AndroidX, Jetpack Compose, kotlinx libraries and the Android pla
 
 ## Status
 
-Foyer 1.0 is in daily use on an NVIDIA SHIELD TV. The UI is in German for now; translations are welcome.
+Foyer 1.0 is in daily use on an NVIDIA SHIELD TV. The UI is available in English and German.
 
 ## Built with AI
 

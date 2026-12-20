@@ -1,5 +1,7 @@
 package app.foyer.protocol.server
 
+import app.foyer.protocol.tr
+
 import app.foyer.protocol.EnvelopeCodec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,4 +68,4 @@ class PairedDeviceStore(private val file: File, private val maxDevices: Int = 16
 
 /** Trims, removes control characters and caps the length of a name sent by a phone. */
 fun sanitizeDeviceName(name: String): String =
-    name.filterNot { it.isISOControl() }.trim().take(64).ifEmpty { "Handy" }
+    name.filterNot { it.isISOControl() }.trim().take(64).ifEmpty { tr("Handy", "Phone") }

@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug only: adb shell am broadcast -n app.foyer.tv/app.foyer.tv.channels.DebugReceiver -a app.foyer.tv.channels.DEBUG_OPEN -->
+        <receiver android:name="app.foyer.tv.channels.DebugReceiver" android:exported="true" />
+    </application>
+</manifest>

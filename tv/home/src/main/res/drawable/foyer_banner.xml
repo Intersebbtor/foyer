@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foyer TV banner (320x180): warm light from an open doorway + "foyer" wordmark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="320" android:endY="180"
+                android:startColor="#FF1D1824" android:endColor="#FF0C0C0F" />
+        </aapt:attr>
+    </path>
+    <!-- halo -->
+    <path android:pathData="M10,92a60,60 0 1,0 120,0a60,60 0 1,0 -120,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="70" android:centerY="92" android:gradientRadius="60"
+                android:startColor="#55F2A65A" android:endColor="#00F2A65A" />
+        </aapt:attr>
+    </path>
+    <!-- light spilling onto the floor -->
+    <path android:pathData="M60,124 L82,124 L130,156 L38,156 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="124" android:endX="0" android:endY="156"
+                android:startColor="#99F2A65A" android:endColor="#00F2A65A" />
+        </aapt:attr>
+    </path>
+    <!-- lit doorway -->
+    <path android:pathData="M58,124 V70 A12,12 0 0,1 82,70 V124 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="58" android:endX="0" android:endY="124"
+                android:startColor="#FFFFE4B8" android:endColor="#FFF2A65A" />
+        </aapt:attr>
+    </path>
+    <!-- door leaf, half open -->
+    <path android:fillColor="#FF2A2430" android:pathData="M58,124 L68,117 L68,66 Q63,63 58,69 Z" />
+    <!-- wordmark "foyer" -->
+    <group android:translateX="-8">
+        <path android:strokeColor="#FFF4F1EC" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M130,108 V72 Q130,60 142,60 M122,80 H140" />
+        <path android:strokeColor="#FFF4F1EC" android:strokeWidth="7"
+            android:pathData="M145,91 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0" />
+        <path android:strokeColor="#FFF4F1EC" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M188,75 L202,106 M216,75 L197,121" />
+        <path android:strokeColor="#FFF4F1EC" android:strokeWidth="7" android:strokeLineCap="round"
+            android:pathData="M223,91 H257 A17,17 0 1,0 252,103" />
+        <path android:strokeColor="#FFF4F1EC" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M270,108 V75 M270,88 Q273,75 288,76" />
+    </group>
+</vector>

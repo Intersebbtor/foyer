@@ -1,0 +1,590 @@
+package app.foyer.companion
+
+import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.foyer.companion.config.commitEdit
+import app.foyer.companion.data.CompanionStore
+import app.foyer.companion.data.ConnectorProvider
+import app.foyer.companion.data.DiscoveredTv
+import app.foyer.companion.data.PairingLink
+import app.foyer.companion.data.StoredState
+import app.foyer.companion.data.describeError
+import app.foyer.companion.data.discoverTvs
+import app.foyer.companion.data.needsRepairing
+import app.foyer.companion.fake.FakeTvWorld
+import app.foyer.protocol.CodePairing
+import app.foyer.protocol.ErrorCode
+import app.foyer.protocol.LinkException
+import app.foyer.protocol.ImageKind
+import app.foyer.protocol.PairedTv
+import app.foyer.protocol.PairingUri
+import app.foyer.protocol.SessionState
+import app.foyer.protocol.TextAction
+import app.foyer.protocol.TvEvent
+import app.foyer.protocol.TvSession
+import app.foyer.protocol.model.AppInfo
+import app.foyer.protocol.model.FileTarget
+import app.foyer.protocol.model.InputFocus
+import app.foyer.protocol.model.InstallState
+import app.foyer.protocol.model.InstallStatus
+import app.foyer.protocol.model.LauncherConfig
+import app.foyer.protocol.model.ReceivedFile
+import app.foyer.protocol.model.RemoteKey
+import app.foyer.protocol.model.SystemInfo
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+
+sealed interface Conn {
+    data object None : Conn
+    data class Connecting(val tv: PairedTv) : Conn
+    data class Connected(val tv: PairedTv) : Conn
+    /** [repair] = retrying is pointless, the user has to pair again. */
+    data class Failed(val tv: PairedTv, val message: String, val repair: Boolean = false) : Conn
+}
+
+sealed interface PairState {
+    data object Idle : PairState
+    data class Working(val text: String) : PairState
+    /** Code pairing: show [checkCode], the user confirms the same digits on the TV. */
+    data class Check(val checkCode: String) : PairState
+    data class Failed(val message: String) : PairState
+}
+
+enum class TransferState { Queued, Running, Done, Failed }
+
+data class Transfer(
+    val id: Long,
+    val name: String,
+    val size: Long,
+    val target: FileTarget,
+    val sent: Long = 0,
+    val state: TransferState = TransferState.Queued,
+    val error: String? = null,
+)
+
+/** A text field gained or lost focus on the TV. [seq] makes repeated equal events distinguishable. */
+data class FocusEvent(val seq: Int, val focus: InputFocus)
+
+enum class Tab { Remote, Files, Launcher, Devices }
+
+class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
+    private val store = CompanionStore(ctx)
+    private val connector = ConnectorProvider.create(ctx)
+    private val saved = store.load()
+
+    // ---- persisted state --------------------------------------------------------------------
+    private val _deviceName = MutableStateFlow(saved.deviceName)
+    val deviceName: StateFlow<String> = _deviceName.asStateFlow()
+    private val _tvs = MutableStateFlow(saved.tvs)
+    val tvs: StateFlow<List<PairedTv>> = _tvs.asStateFlow()
+    private val _activeFp = MutableStateFlow(saved.activeFingerprint)
+    val activeFingerprint: StateFlow<String?> = _activeFp.asStateFlow()
+
+    // ---- navigation -------------------------------------------------------------------------
+    private val _tab = MutableStateFlow(Tab.Remote)
+    val tab: StateFlow<Tab> = _tab.asStateFlow()
+    private val _pairingOpen = MutableStateFlow(false)
+    val pairingOpen: StateFlow<Boolean> = _pairingOpen.asStateFlow()
+
+    // ---- connection -------------------------------------------------------------------------
+    private val _conn = MutableStateFlow<Conn>(Conn.None)
+    val conn: StateFlow<Conn> = _conn.asStateFlow()
+    private var session: TvSession? = null
+        set(value) { field = value; _activeSession.value = value }
+    private val _activeSession = MutableStateFlow<TvSession?>(null)
+    /** Current live session, null while disconnected. */
+    val activeSession: StateFlow<TvSession?> = _activeSession.asStateFlow()
+    private var connectJob: Job? = null
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    private fun say(text: String) { _messages.tryEmit(text) }
+    fun toast(text: String) = say(text)
+
+    /** "Share -> Foyer" with plain text: IMDb/Stremio links open in Stremio on the TV. */
+    fun onSharedText(text: String?) {
+        viewModelScope.launch {
+            val s = session ?: return@launch say("Nicht mit dem Fernseher verbunden.")
+            when (val result = app.foyer.companion.stremio.StremioShareHandler.handle(s, text)) {
+                is app.foyer.companion.stremio.StremioShareHandler.Result.Opened -> say("Läuft in Stremio auf dem Fernseher.")
+                is app.foyer.companion.stremio.StremioShareHandler.Result.Failed -> say(result.message)
+                app.foyer.companion.stremio.StremioShareHandler.Result.NotStremio ->
+                    say("Geteilt werden können Dateien sowie IMDb- und Stremio-Links.")
+            }
+        }
+    }
+
+    // ---- TV data ----------------------------------------------------------------------------
+    private val _config = MutableStateFlow<LauncherConfig?>(null)
+    val config: StateFlow<LauncherConfig?> = _config.asStateFlow()
+    private var serverConfig: LauncherConfig? = null
+    private var pendingEdits = 0
+    private val editMutex = Mutex()
+    private val _apps = MutableStateFlow<List<AppInfo>>(emptyList())
+    val apps: StateFlow<List<AppInfo>> = _apps.asStateFlow()
+    private val _files = MutableStateFlow<List<ReceivedFile>>(emptyList())
+    val files: StateFlow<List<ReceivedFile>> = _files.asStateFlow()
+    private val _systemInfo = MutableStateFlow<SystemInfo?>(null)
+    val systemInfo: StateFlow<SystemInfo?> = _systemInfo.asStateFlow()
+    private val _focus = MutableStateFlow<FocusEvent?>(null)
+    val focus: StateFlow<FocusEvent?> = _focus.asStateFlow()
+    private val _install = MutableStateFlow<Map<String, InstallStatus>>(emptyMap())
+    val installStatus: StateFlow<Map<String, InstallStatus>> = _install.asStateFlow()
+
+    // Declared before init: connectTo() in init clears it (crashed on start with a saved TV).
+    private val iconCache = HashMap<String, ImageBitmap?>()
+
+    init {
+        val start = saved.tvs.firstOrNull { it.fingerprint == saved.activeFingerprint } ?: saved.tvs.firstOrNull()
+        if (start != null) connectTo(start) else _tab.value = Tab.Devices
+    }
+
+    private fun persist() {
+        runCatching { store.save(StoredState(_deviceName.value, _tvs.value, _activeFp.value)) }
+            .onFailure { say("Speichern fehlgeschlagen.") }
+    }
+
+    fun selectTab(tab: Tab) { _tab.value = tab }
+
+    // ---- devices ----------------------------------------------------------------------------
+
+    fun setDeviceName(name: String) {
+        val clean = name.trim().take(40)
+        if (clean.isEmpty()) return
+        _deviceName.value = clean
+        persist()
+    }
+
+    fun connectTo(tv: PairedTv) {
+        _activeFp.value = tv.fingerprint
+        persist()
+        connectJob?.cancel()
+        resetTvData()
+        connectJob = viewModelScope.launch { connectLoop(tv) }
+    }
+
+    /** Retry right now instead of waiting for the next automatic attempt. */
+    fun retryNow() {
+        val tv = (_conn.value as? Conn.Failed)?.tv ?: return
+        connectTo(tv)
+    }
+
+    fun removeTv(tv: PairedTv) {
+        val remaining = _tvs.value.filterNot { it.fingerprint == tv.fingerprint }
+        _tvs.value = remaining
+        if (_activeFp.value == tv.fingerprint) {
+            connectJob?.cancel()
+            resetTvData()
+            val next = remaining.firstOrNull()
+            if (next != null) connectTo(next) else {
+                _activeFp.value = null
+                _conn.value = Conn.None
+            }
+        }
+        persist()
+    }
+
+    private fun resetTvData() {
+        _config.value = null; serverConfig = null
+        _apps.value = emptyList(); _files.value = emptyList()
+        _systemInfo.value = null; _focus.value = null; _install.value = emptyMap()
+        iconCache.clear()
+    }
+
+    private suspend fun connectLoop(tv: PairedTv) {
+        var attempt = 0
+        while (true) {
+            _conn.value = Conn.Connecting(tv)
+            var failure: Throwable? = null
+            var lostReason: String? = null
+            try {
+                val s = connector.connect(tv, _deviceName.value)
+                session = s
+                try {
+                    attempt = 0
+                    _conn.value = Conn.Connected(tv)
+                    coroutineScope {
+                        val work = launch { runSession(s) }
+                        val gone = s.state.first { it is SessionState.Disconnected } as SessionState.Disconnected
+                        lostReason = gone.reason
+                        work.cancel()
+                    }
+                } finally {
+                    session = null
+                    s.close()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                failure = e
+            }
+            val message = failure?.let { describeError(it) }
+                ?: ("Verbindung zu „${tv.name}“ verloren." + (lostReason?.let { " ($it)" } ?: ""))
+            if (failure != null && needsRepairing(failure)) {
+                _conn.value = Conn.Failed(tv, message, repair = true)
+                return
+            }
+            attempt++
+            _conn.value = Conn.Failed(tv, message)
+            delay(minOf(2000L * attempt, 15_000L))
+        }
+    }
+
+    private suspend fun runSession(s: TvSession) = coroutineScope {
+        launch { s.events.collect { handleEvent(s, it) } }
+        launch { textPump(s) }
+        launch { refreshAll(s) }
+    }
+
+    private suspend fun refreshAll(s: TvSession) = coroutineScope {
+        val cfg = async { runCatching { s.getConfig() } }
+        val apps = async { runCatching { s.listApps() } }
+        val files = async { runCatching { s.listFiles() } }
+        val info = async { runCatching { s.systemInfo() } }
+        cfg.await().onSuccess { serverConfig = it; if (pendingEdits == 0) _config.value = it }.onFailure { say(describeError(it)) }
+        apps.await().onSuccess { _apps.value = it }.onFailure { say(describeError(it)) }
+        files.await().onSuccess { _files.value = it }
+        info.await().onSuccess { _systemInfo.value = it }
+    }
+
+    private suspend fun handleEvent(s: TvSession, e: TvEvent) {
+        when (e) {
+            is TvEvent.InputFocusChanged -> _focus.value = FocusEvent((_focus.value?.seq ?: 0) + 1, e.focus)
+            is TvEvent.ConfigChanged -> if (e.revision != serverConfig?.revision && pendingEdits == 0) {
+                runCatching { s.getConfig() }.onSuccess { serverConfig = it; _config.value = it }
+            }
+            is TvEvent.InstallStatusChanged -> {
+                val st = e.status
+                _install.update { it + (st.name to st) }
+                when (st.state) {
+                    InstallState.SUCCESS -> say("„${st.name}“ ist installiert.")
+                    InstallState.FAILURE -> say("Installation von „${st.name}“ fehlgeschlagen. ${st.message}".trim())
+                    InstallState.PENDING -> {}
+                }
+            }
+        }
+    }
+
+    // ---- pairing ----------------------------------------------------------------------------
+    private val _pair = MutableStateFlow<PairState>(PairState.Idle)
+    val pair: StateFlow<PairState> = _pair.asStateFlow()
+    private var pairJob: Job? = null
+
+    fun openPairing() { _pair.value = PairState.Idle; _pairingOpen.value = true }
+
+    fun closePairing() {
+        pairJob?.cancel()
+        _pair.value = PairState.Idle
+        _pairingOpen.value = false
+    }
+
+    fun discovery(): Flow<List<DiscoveredTv>> =
+        combine(discoverTvs(ctx), ConnectorProvider.extraDiscovered().let { extra ->
+            kotlinx.coroutines.flow.flow { emit(emptyList()); extra.collect { emit(it) } }
+        }) { real, extra -> (real + extra).distinctBy { it.host to it.port } }
+
+    /** Called with the raw `foyer://pair?...` link. */
+    fun onPairingLink(raw: String) {
+        val uri = PairingLink.parse(raw)
+        _tab.value = Tab.Devices
+        _pairingOpen.value = true
+        if (uri == null) {
+            _pair.value = PairState.Failed("Dieser Kopplungs-Link ist ungültig. Bitte den QR-Code am Fernseher neu scannen.")
+            return
+        }
+        pairViaQr(uri)
+    }
+
+    private fun pairViaQr(uri: PairingUri) {
+        pairJob?.cancel()
+        pairJob = viewModelScope.launch {
+            _pair.value = PairState.Working("Verbinde mit „${uri.tvName}“ …")
+            try {
+                finishPairing(connector.pairWithQr(uri, _deviceName.value))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                android.util.Log.w("FoyerPair", "QR pairing failed", e)
+                _pair.value = PairState.Failed(pairingMessage(e))
+            }
+        }
+    }
+
+    fun pairViaCode(host: String, port: Int, code: String) {
+        pairJob?.cancel()
+        pairJob = viewModelScope.launch {
+            _pair.value = PairState.Working("Verbinde mit $host …")
+            try {
+                val pairing: CodePairing = connector.startCodePairing(host, port, code, _deviceName.value)
+                _pair.value = PairState.Check(pairing.checkCode)
+                finishPairing(pairing.awaitConfirmation())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                android.util.Log.w("FoyerPair", "Code pairing failed", e)
+                _pair.value = PairState.Failed(pairingMessage(e))
+            }
+        }
+    }
+
+    private fun pairingMessage(e: Throwable): String {
+        val text = e.message.orEmpty().lowercase()
+        return when {
+            e is LinkException && e.code == ErrorCode.denied && "abgelaufen" in text ->
+                "Das Kopplungsfenster ist abgelaufen. Am Fernseher „Mit Handy koppeln“ neu öffnen und den QR-Code erneut scannen."
+            e is LinkException && e.code == ErrorCode.denied && "abgelehnt" in text ->
+                "Die Kopplung wurde am Fernseher abgelehnt."
+            e is LinkException && e.code == ErrorCode.denied ->
+                "Der Code stimmt nicht oder ist abgelaufen. Bitte den aktuellen Code vom Fernseher eingeben."
+            else -> describeError(e)
+        }
+    }
+
+    private fun finishPairing(tv: PairedTv) {
+        _tvs.update { list -> list.filterNot { it.fingerprint == tv.fingerprint } + tv }
+        _pair.value = PairState.Idle
+        _pairingOpen.value = false
+        _tab.value = Tab.Remote
+        say("Mit „${tv.name}“ gekoppelt.")
+        connectTo(tv)
+    }
+
+    // ---- remote -----------------------------------------------------------------------------
+    private val textQueue = Channel<Pair<String, TextAction>>(Channel.UNLIMITED)
+
+    /** Sends queued text one by one. Consecutive "set" messages collapse to the newest. */
+    private suspend fun textPump(s: TvSession) {
+        for (first in textQueue) {
+            var latest = first
+            while (true) {
+                val next = textQueue.tryReceive().getOrNull() ?: break
+                if (latest.second == TextAction.set && next.second == TextAction.set) latest = next
+                else { sendTextNow(s, latest); latest = next }
+            }
+            sendTextNow(s, latest)
+        }
+    }
+
+    private suspend fun sendTextNow(s: TvSession, m: Pair<String, TextAction>) {
+        try { s.sendText(m.first, m.second) } catch (e: CancellationException) { throw e } catch (e: Throwable) { say(describeError(e)) }
+    }
+
+    fun typeText(text: String) { textQueue.trySend(text to TextAction.set) }
+    fun submitText(text: String) { textQueue.trySend(text to TextAction.submit) }
+
+    fun sendKey(key: RemoteKey) {
+        val s = session ?: return say("Nicht mit dem Fernseher verbunden.")
+        viewModelScope.launch { runCatching { s.sendKey(key) }.onFailure { say(describeError(it)) } }
+    }
+
+    fun movePointer(dx: Float, dy: Float) { session?.movePointer(dx, dy) }
+    fun scroll(dx: Float, dy: Float) { session?.scroll(dx, dy) }
+    fun tap(long: Boolean) {
+        val s = session ?: return
+        viewModelScope.launch { runCatching { s.tap(long) }.onFailure { say(describeError(it)) } }
+    }
+
+    fun launchApp(pkg: String) {
+        val s = session ?: return say("Nicht mit dem Fernseher verbunden.")
+        viewModelScope.launch { runCatching { s.launchApp(pkg) }.onFailure { say(describeError(it)) } }
+    }
+
+    // ---- launcher config --------------------------------------------------------------------
+
+    /**
+     * Shows [edit] immediately, then stores it on the TV. On a conflict the TV's config is reloaded
+     * and the same edit is applied again (see [commitEdit]).
+     */
+    fun editConfig(edit: (LauncherConfig) -> LauncherConfig) {
+        val s = session ?: return say("Nicht mit dem Fernseher verbunden.")
+        val local = _config.value ?: return
+        val after = edit(local)
+        if (after == local) return
+        _config.value = after
+        pendingEdits++
+        viewModelScope.launch {
+            editMutex.withLock {
+                try {
+                    val base = serverConfig ?: s.getConfig()
+                    val r = commitEdit(base, edit, load = { s.getConfig() }, store = { s.setConfig(it) })
+                    serverConfig = r.config
+                    if (r.conflicts > 0) say("Am Fernseher wurde zwischenzeitlich etwas geändert. Deine Änderung wurde neu angewendet.")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    say(describeError(e))
+                    runCatching { s.getConfig() }.onSuccess { serverConfig = it }
+                } finally {
+                    pendingEdits--
+                    if (pendingEdits == 0) _config.value = serverConfig ?: _config.value
+                }
+            }
+        }
+    }
+
+    // ---- icons ------------------------------------------------------------------------------
+    private val iconGate = Semaphore(3)
+
+    suspend fun appIcon(pkg: String): ImageBitmap? {
+        if (iconCache.containsKey(pkg)) return iconCache[pkg]
+        val s = session ?: return null
+        val bmp = iconGate.withPermit {
+            runCatching {
+                (s.appImage(pkg, ImageKind.icon))?.let {
+                    android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+        iconCache[pkg] = bmp
+        return bmp
+    }
+
+    // ---- files ------------------------------------------------------------------------------
+    private val _transfers = MutableStateFlow<List<Transfer>>(emptyList())
+    val transfers: StateFlow<List<Transfer>> = _transfers.asStateFlow()
+    private val _pendingShare = MutableStateFlow<List<Uri>>(emptyList())
+    val pendingShare: StateFlow<List<Uri>> = _pendingShare.asStateFlow()
+    private val uploadMutex = Mutex()
+    private var nextTransferId = 1L
+
+    fun onSharedUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        _tab.value = Tab.Files
+        _pendingShare.value = uris
+    }
+
+    fun dismissShare() { _pendingShare.value = emptyList() }
+
+    fun sendShared(target: FileTarget) {
+        val uris = _pendingShare.value
+        _pendingShare.value = emptyList()
+        upload(uris, target)
+    }
+
+    fun upload(uris: List<Uri>, target: FileTarget) {
+        if (session == null) return say("Nicht mit dem Fernseher verbunden.")
+        uris.forEach { uri ->
+            val meta = queryMeta(uri)
+            val id = nextTransferId++
+            _transfers.update { it + Transfer(id, meta.name, meta.size, target) }
+            viewModelScope.launch { uploadMutex.withLock { runUpload(id, uri, meta, target) } }
+        }
+    }
+
+    private class Meta(val name: String, val size: Long, val mime: String)
+
+    private fun queryMeta(uri: Uri): Meta {
+        val cr = ctx.contentResolver
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: "datei"
+        var size = -1L
+        runCatching {
+            cr.query(uri, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    c.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = c.getString(it) ?: name }
+                    c.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !c.isNull(it) }?.let { size = c.getLong(it) }
+                }
+            }
+        }
+        val mime = cr.getType(uri) ?: "application/octet-stream"
+        return Meta(name, size, mime)
+    }
+
+    private fun updateTransfer(id: Long, f: (Transfer) -> Transfer) =
+        _transfers.update { list -> list.map { if (it.id == id) f(it) else it } }
+
+    private suspend fun runUpload(id: Long, uri: Uri, meta: Meta, target: FileTarget) {
+        val s = session
+        if (s == null) {
+            updateTransfer(id) { it.copy(state = TransferState.Failed, error = "Nicht verbunden.") }
+            return
+        }
+        updateTransfer(id) { it.copy(state = TransferState.Running) }
+        try {
+            val size = if (meta.size >= 0) meta.size else measureSize(uri)
+            if (meta.size < 0) updateTransfer(id) { it.copy(size = size) }
+            s.sendFile(
+                name = meta.name, mime = meta.mime, size = size, target = target,
+                source = { ctx.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(meta.name) },
+                onProgress = { sent -> updateTransfer(id) { it.copy(sent = sent) } },
+            )
+            updateTransfer(id) { it.copy(state = TransferState.Done, sent = if (it.size > 0) it.size else it.sent) }
+            if (target == FileTarget.WALLPAPER) say("Hintergrundbild gesendet.")
+            runCatching { _files.value = s.listFiles() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            updateTransfer(id) { it.copy(state = TransferState.Failed, error = describeError(e)) }
+        }
+    }
+
+    /** Some providers report no SIZE column: ask the descriptor, else count the bytes. */
+    private suspend fun measureSize(uri: Uri): Long = withContext(Dispatchers.IO) {
+        val cr = ctx.contentResolver
+        val fromFd = runCatching { cr.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
+        if (fromFd >= 0) return@withContext fromFd
+        (cr.openInputStream(uri) ?: throw java.io.FileNotFoundException(uri.toString())).use { input ->
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                total += n
+            }
+            total
+        }
+    }
+
+    fun clearFinishedTransfers() {
+        _transfers.update { list -> list.filter { it.state == TransferState.Queued || it.state == TransferState.Running } }
+    }
+
+    fun refreshFiles() {
+        val s = session ?: return
+        viewModelScope.launch { runCatching { _files.value = s.listFiles() }.onFailure { say(describeError(it)) } }
+    }
+
+    fun deleteFile(f: ReceivedFile) = fileAction("„${f.name}“ gelöscht.") { s ->
+        s.deleteFile(f.name); _files.value = s.listFiles()
+    }
+
+    fun installFile(f: ReceivedFile) = fileAction("Installation gestartet. Bitte am Fernseher bestätigen.") { it.installFile(f.name) }
+    fun openFile(f: ReceivedFile) = fileAction("Wird am Fernseher geöffnet.") { it.openFile(f.name) }
+
+    private fun fileAction(ok: String, block: suspend (TvSession) -> Unit) {
+        val s = session ?: return say("Nicht mit dem Fernseher verbunden.")
+        viewModelScope.launch {
+            try { block(s); say(ok) } catch (e: CancellationException) { throw e } catch (e: Throwable) { say(describeError(e)) }
+        }
+    }
+
+    // ---- demo helpers (fake only) -----------------------------------------------------------
+    fun demoFocus(editable: Boolean) { viewModelScope.launch { FakeTvWorld.emitFocus(editable) } }
+    fun demoConflict() { FakeTvWorld.bumpSilently(); say("Demo: TV-Revision wurde still erhöht. Die nächste Änderung löst einen Konflikt aus.") }
+    fun demoDisconnect() { viewModelScope.launch { FakeTvWorld.disconnect() } }
+}

@@ -1,0 +1,35 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Dangerous, runtime-grantable (dialog or `adb shell pm grant`). Unlocks reading the preview channels,
+        preview programs and Watch Next rows of ALL apps. READ_EPG_DATA alone only shows our own rows.
+        See docs/spike-content-rows.md.
+    -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
+
+    <queries>
+        <provider android:authorities="android.media.tv" />
+        <!-- Package visibility (Android 11+): publishers must be visible to start their program intents. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application>
+        <activity
+            android:name="app.foyer.tv.channels.RequestListingsPermissionActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <!-- Started by :tv:home settings without a compile dependency on this module. -->
+            <intent-filter>
+                <action android:name="app.foyer.tv.action.REQUEST_TV_LISTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

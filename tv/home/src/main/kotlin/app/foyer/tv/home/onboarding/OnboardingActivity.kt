@@ -1,0 +1,238 @@
+package app.foyer.tv.home.onboarding
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Text
+import app.foyer.tv.core.FoyerGraph
+import app.foyer.tv.core.FoyerTokens
+import app.foyer.tv.home.HomeModule
+import app.foyer.tv.home.R
+import app.foyer.tv.home.settings.startSafely
+import app.foyer.tv.home.ui.FoyerButton
+import app.foyer.tv.home.ui.FoyerTheme
+import app.foyer.tv.home.ui.FoyerType
+import app.foyer.tv.home.ui.LocalAccent
+import app.foyer.tv.home.ui.Wallpaper
+import app.foyer.tv.home.ui.parseAccent
+
+/** First start: 1) accessibility service for the Home key, 2) optional phone pairing. */
+class OnboardingActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { OnboardingScreen(onDone = ::complete) }
+    }
+
+    private fun complete() {
+        HomeModule.prefs.onboardingDone = true
+        finish()
+    }
+}
+
+@Composable
+private fun OnboardingScreen(onDone: () -> Unit) {
+    val config by FoyerGraph.configStore.config.collectAsStateWithLifecycle()
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    BackHandler { if (step > 0) step-- else onDone() }
+
+    FoyerTheme(parseAccent(config.accentColor)) {
+        Box(Modifier.fillMaxSize()) {
+            Wallpaper(config.wallpaper)
+            Row(
+                Modifier.fillMaxSize().padding(
+                    horizontal = FoyerTokens.OverscanHorizontal * 2,
+                    vertical = FoyerTokens.OverscanVertical,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(0.42f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Image(painterResource(R.drawable.foyer_door_art), null, Modifier.size(300.dp))
+                }
+                Spacer(Modifier.width(40.dp))
+                Box(Modifier.weight(0.58f)) {
+                    AnimatedContent(
+                        targetState = step,
+                        transitionSpec = {
+                            (fadeIn(tween(260)) + slideInHorizontally(tween(320)) { it / 12 }) togetherWith fadeOut(tween(140))
+                        },
+                        label = "step",
+                    ) { s ->
+                        when (s) {
+                            0 -> AccessibilityStep(onNext = { step = 1 })
+                            else -> PairingStep(onDone = onDone)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepFrame(
+    index: Int,
+    title: String,
+    body: String,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.widthIn(max = 560.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeat(2) { i ->
+                Box(
+                    Modifier.size(if (i == index) 22.dp else 8.dp, 8.dp).clip(RoundedCornerShape(4.dp))
+                        .background(if (i == index) LocalAccent.current else Color.White.copy(alpha = 0.25f)),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("Schritt ${index + 1} von 2", style = FoyerType.Small)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(title, style = FoyerType.Title)
+        Spacer(Modifier.height(10.dp))
+        Text(body, style = FoyerType.BodyMuted)
+        Spacer(Modifier.height(18.dp))
+        content()
+    }
+}
+
+@Composable
+private fun AccessibilityStep(onNext: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val enabled by FoyerGraph.homeTakeover.serviceEnabled.collectAsStateWithLifecycle()
+    val first = remember { FocusRequester() }
+    StepFrame(
+        0,
+        "Home-Taste übernehmen",
+        "Damit die Home-Taste der Fernbedienung Foyer öffnet, braucht Foyer die Bedienungshilfe „Foyer“. " +
+            "Sie erkennt, welche App vorne ist, und lässt dein Handy Text eingeben. Nichts verlässt dein Heimnetz.",
+    ) {
+        if (!enabled) {
+            listOf(
+                "„Einstellungen öffnen“ wählen",
+                "Falls nötig: Geräteeinstellungen → Bedienungshilfen",
+                "In der Liste „Foyer“ auswählen",
+                "Einschalten und mit OK bestätigen",
+                "Mit der Zurück-Taste hierher zurückkehren",
+            ).forEachIndexed { i, text -> NumberedLine(i + 1, text) }
+            Spacer(Modifier.height(18.dp))
+        }
+        StatusChip(enabled)
+        Spacer(Modifier.height(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (enabled) {
+                FoyerButton("Weiter", primary = true, onClick = onNext, modifier = Modifier.focusRequester(first))
+            } else {
+                FoyerButton(
+                    "Einstellungen öffnen",
+                    primary = true,
+                    modifier = Modifier.focusRequester(first),
+                    onClick = {
+                        context.startSafely(
+                            FoyerGraph.homeTakeover.accessibilitySettingsIntent(),
+                            "Die Einstellungen für Bedienungshilfen lassen sich nicht öffnen.",
+                        )
+                    },
+                )
+                FoyerButton("Später", onClick = onNext)
+            }
+        }
+    }
+    LaunchedEffect(enabled) { runCatching { first.requestFocus() } }
+}
+
+@Composable
+private fun PairingStep(onDone: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val paired by FoyerGraph.link.pairedDevices.collectAsStateWithLifecycle()
+    val first = remember { FocusRequester() }
+    StepFrame(
+        1,
+        "Mit dem Handy koppeln",
+        "Mit der App „Foyer Companion“ ordnest du Reihen, tippst Text am Handy und schickst Dateien oder " +
+            "Hintergrundbilder. Ohne Konto, nur im Heimnetz. Du kannst das auch später in den Einstellungen tun.",
+    ) {
+        if (paired.isNotEmpty()) {
+            StatusChip(true, okText = "Gekoppelt mit ${paired.first().name}")
+            Spacer(Modifier.height(26.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (paired.isEmpty()) {
+                FoyerButton("Jetzt koppeln", primary = true, modifier = Modifier.focusRequester(first), onClick = {
+                    context.startSafely(
+                        FoyerGraph.link.pairingIntent(context),
+                        "Die Kopplung ist in dieser Version noch nicht verfügbar.",
+                    )
+                })
+                FoyerButton("Überspringen", onClick = onDone)
+            } else {
+                FoyerButton("Fertig", primary = true, modifier = Modifier.focusRequester(first), onClick = onDone)
+            }
+        }
+    }
+    LaunchedEffect(paired.isEmpty()) { runCatching { first.requestFocus() } }
+}
+
+@Composable
+private fun NumberedLine(n: Int, text: String) {
+    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) { Text("$n", style = FoyerType.Small.copy(color = FoyerTokens.Text)) }
+        Spacer(Modifier.width(14.dp))
+        Text(text, style = FoyerType.Body)
+    }
+}
+
+@Composable
+private fun StatusChip(ok: Boolean, okText: String = "Bedienungshilfe ist aktiv") {
+    val color = if (ok) Color(0xFF7BD389) else FoyerTokens.TextMuted
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.3f))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(10.dp))
+        Text(if (ok) okText else "Noch nicht aktiv", style = FoyerType.Small.copy(color = FoyerTokens.Text))
+    }
+}

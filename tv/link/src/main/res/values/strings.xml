@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_channel_name">Handy-Verbindung</string>
+    <string name="link_channel_description">Zeigt, ob die Foyer-App auf deinem Handy verbunden ist.</string>
+    <string name="link_notification_title">Foyer</string>
+    <string name="link_notification_idle">Bereit für die Foyer-App</string>
+    <string name="link_notification_connected">Verbunden: %1$s</string>
+
+    <string name="pair_title">Mit Handy koppeln</string>
+    <string name="pair_qr_hint">Scanne den QR-Code mit der Kamera deines Handys.</string>
+    <string name="pair_code_hint">Oder wähle in der Foyer-App „Mit Code koppeln“ und gib diesen Code ein:</string>
+    <string name="pair_valid_for">Gültig noch %1$s</string>
+    <string name="pair_tv_address">%1$s · %2$s</string>
+    <string name="pair_starting">Verbindung wird vorbereitet …</string>
+    <string name="pair_no_network">Kein Heimnetz gefunden. Verbinde den Fernseher mit dem WLAN oder LAN.</string>
+    <string name="pair_expired">Der Code ist abgelaufen.</string>
+    <string name="pair_success">Gekoppelt mit %1$s.</string>
+    <string name="pair_new_code">Neuen Code anzeigen</string>
+    <string name="pair_another">Weiteres Handy koppeln</string>
+    <string name="pair_devices_title">Gekoppelte Geräte</string>
+    <string name="pair_devices_empty">Noch keine Geräte gekoppelt.</string>
+    <string name="pair_device_since">Gekoppelt am %1$s</string>
+    <string name="pair_device_connected">verbunden</string>
+    <string name="pair_remove">Entfernen</string>
+    <string name="pair_confirm_title">Kopplung bestätigen</string>
+    <string name="pair_confirm_device">„%1$s“ möchte sich mit dem Fernseher verbinden.</string>
+    <string name="pair_confirm_question">Steht dieser Code auf dem Handy?</string>
+    <string name="pair_confirm_yes">Bestätigen</string>
+    <string name="pair_confirm_no">Ablehnen</string>
+    <string name="pair_qr_description">QR-Code zum Koppeln</string>
+</resources>

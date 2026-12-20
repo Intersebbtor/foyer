@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Doorway with warm light, inside the 66dp safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M20,60a34,34 0 1,0 68,0a34,34 0 1,0 -68,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="60" android:gradientRadius="34"
+                android:startColor="#66F2A65A" android:endColor="#00F2A65A" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M45,79 L64,79 L80,92 L34,92 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="79" android:endX="0" android:endY="92"
+                android:startColor="#99F2A65A" android:endColor="#00F2A65A" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M44,79 V48 A10,10 0 0,1 64,48 V79 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="38" android:endX="0" android:endY="79"
+                android:startColor="#FFFFE4B8" android:endColor="#FFF2A65A" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF2A2430" android:pathData="M44,79 L52,74 L52,44 Q48,41 44,47 Z" />
+</vector>

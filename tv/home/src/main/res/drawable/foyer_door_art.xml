@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Large doorway illustration for onboarding (same motif as icon and banner). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp" android:height="320dp"
+    android:viewportWidth="160" android:viewportHeight="160">
+    <path android:pathData="M10,78a70,70 0 1,0 140,0a70,70 0 1,0 -140,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="80" android:centerY="78" android:gradientRadius="70"
+                android:startColor="#55F2A65A" android:endColor="#00F2A65A" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M64,118 L98,118 L150,152 L30,152 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="118" android:endX="0" android:endY="152"
+                android:startColor="#88F2A65A" android:endColor="#00F2A65A" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M62,118 V54 A18,18 0 0,1 98,54 V118 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="36" android:endX="0" android:endY="118"
+                android:startColor="#FFFFE4B8" android:endColor="#FFF2A65A" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF2A2430" android:pathData="M62,118 L76,109 L76,48 Q69,43 62,52 Z" />
+</vector>

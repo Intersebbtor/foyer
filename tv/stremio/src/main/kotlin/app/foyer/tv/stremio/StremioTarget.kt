@@ -13,8 +13,7 @@ data class StremioTarget(
     val rawLink: String?,
 ) {
     /**
-     * The deep link to hand to the Stremio app. [typeHint] fills in an unknown type (for example from the
-     * library). Without any type the link falls back to Stremio's search, which accepts IMDb ids.
+     * The deep link to hand to the Stremio app. [typeHint] fills in an unknown type. Without any type the link falls back to Stremio's search, which accepts IMDb ids.
      */
     fun toDeepLink(typeHint: String? = null): String? {
         rawLink?.let { return it }

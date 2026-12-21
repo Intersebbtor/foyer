@@ -120,6 +120,7 @@ private fun Welcome(vm: AppViewModel) {
         Numbered(1, tr("Einen eingeschalteten Android-Fernseher oder eine TV-Box, mit Android 11 oder neuer", "An Android TV or TV box, switched on, with Android 11 or newer"))
         Numbered(2, tr("Handy und Fernseher im selben Heimnetz", "Phone and TV in the same home network"))
         Numbered(3, tr("Die Fernbedienung, für zwei kurze Schritte am Fernseher", "The remote, for two short steps on the TV"))
+        Numbered(4, tr("Andere Launcher (z. B. Projectivy) und Tasten-Apps (z. B. Button Mapper) am Fernseher ausschalten, falls vorhanden. Sie können die Einrichtung stören", "Other launchers (e.g. Projectivy) and button apps (e.g. Button Mapper) switched off on the TV, if you have any. They can get in the way of the setup"))
     }
     PrimaryButton(tr("Los geht's", "Get started"), { vm.wizard.goTo(WizardPage.FIND) })
     OutlinedButton(vm::openPairingInstead, Modifier.fillMaxWidth()) {
@@ -228,6 +229,8 @@ private fun Work(vm: AppViewModel, s: WizardState) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("Jetzt am Fernseher bestätigen", "Now confirm on the TV"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(tr("Der Fernseher fragt, ob er Debugging zulassen soll. Wähle dort „Erlauben“ oder „Zulassen“.", "The TV asks whether to allow debugging. Choose \"Allow\" or \"OK\" there."), style = MaterialTheme.typography.bodyLarge)
+                Text(tr("Erscheint nichts, verdeckt vielleicht ein anderer Launcher wie Projectivy die Frage. Schalte ihn aus: Einstellungen → Bedienungshilfen.", "If nothing shows up, another launcher such as Projectivy may block the question. Switch it off under Settings → Accessibility."),
+                    style = MaterialTheme.typography.bodyMedium)
                 TextButton(vm.wizard::start, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(tr("Keine Frage zu sehen? Nochmal fragen", "No question on the TV? Ask again"), fontWeight = FontWeight.SemiBold)
                 }

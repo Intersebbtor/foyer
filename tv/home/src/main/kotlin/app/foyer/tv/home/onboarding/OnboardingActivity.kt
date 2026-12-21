@@ -144,21 +144,27 @@ private fun AccessibilityStep(onNext: () -> Unit) {
     StepFrame(
         0,
         tr("Home-Taste übernehmen", "Take over the Home button"),
-        tr("Damit die Home-Taste der Fernbedienung Foyer öffnet, braucht Foyer die Bedienungshilfe „Foyer“. ", "For the remote's Home button to open Foyer, Foyer needs the accessibility service \"Foyer\". ") +
-            tr("Sie erkennt, welche App vorne ist, und lässt dein Handy Text eingeben. Nichts verlässt dein Heimnetz.", "It sees which app is in front and lets your phone type text. Nothing leaves your home network."),
+        tr("Dafür braucht Foyer die Bedienungshilfe „Foyer“. Sie erkennt, welche App vorne ist, und lässt dein Handy Text eingeben. Nichts verlässt dein Heimnetz.",
+            "For this, Foyer needs the accessibility service \"Foyer\". It sees which app is in front and lets your phone type text. Nothing leaves your home network."),
     ) {
         if (!enabled) {
             listOf(
                 tr("„Einstellungen öffnen“ wählen", "Choose \"Open settings\""),
                 tr("Falls nötig: Geräteeinstellungen → Bedienungshilfen", "If needed: Device Preferences → Accessibility"),
                 tr("In der Liste „Foyer“ auswählen", "Select \"Foyer\" in the list"),
-                tr("Einschalten und mit OK bestätigen (die Warnung zeigt Android bei jeder Bedienungshilfe)", "Turn it on and confirm with OK (Android shows that warning for every such service)"),
+                tr("Einschalten, Android-Warnung bestätigen", "Turn it on and confirm Android's warning with OK"),
                 tr("Mit der Zurück-Taste hierher zurückkehren", "Come back here with the Back button"),
             ).forEachIndexed { i, text -> NumberedLine(i + 1, text) }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(
+                tr("Andere Launcher (z. B. Projectivy) und Tasten-Apps (z. B. Button Mapper) können stören. Schalte sie in derselben Liste aus.",
+                    "Other launchers (e.g. Projectivy) and button apps (e.g. Button Mapper) can get in the way. Switch them off in the same list."),
+                style = FoyerType.Small,
+            )
+            Spacer(Modifier.height(12.dp))
         }
         StatusChip(enabled)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (enabled) {
                 FoyerButton(tr("Weiter", "Next"), primary = true, onClick = onNext, modifier = Modifier.focusRequester(first))

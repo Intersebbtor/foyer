@@ -87,10 +87,6 @@ fun DevicesScreen(vm: AppViewModel) {
             }
         }
 
-        activeSession?.let { live ->
-            item(key = "stremio") { app.foyer.companion.stremio.StremioSettingsSection(live) }
-        }
-
         if (tvs.isEmpty()) {
             item {
                 Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,

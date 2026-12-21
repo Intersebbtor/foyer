@@ -124,7 +124,7 @@ fun ColumnScope.RowsSection(config: LauncherConfig) {
     var renaming by remember { mutableStateOf<String?>(null) }
     var pickingFeed by remember { mutableStateOf(false) }
     val published by HomeModule.content.feeds.collectAsStateWithLifecycle()
-    val feedRows = remember(published) { AppFeeds.of(published, AppFeeds.ownItems()) }
+    val feedRows = remember(published) { AppFeeds.of(published) }
     config.rows.forEach { row ->
         val count = if (row.kind == RowKind.FAVORITES || row.kind == RowKind.CATEGORY) tr(" · ${row.packages.size} Apps", " · ${row.packages.size} apps") else ""
         SettingItem(
@@ -543,7 +543,6 @@ fun ColumnScope.ContentSection(config: LauncherConfig) {
         { v -> edit { it.copy(onlinePosters = v) } },
         subtitle = tr("Nur HTTPS, ohne Cookies. Aus: nur bereits gespeicherte Bilder", "HTTPS only, no cookies. Off: only images already saved"),
     )
-    StremioBlock()
     val packages = (rows.map { it.packageName } + config.contentRows.perApp.keys).filter { it.isNotEmpty() }.distinct()
     if (packages.isNotEmpty()) {
         Group(tr("Pro App", "Per app"))
@@ -604,13 +603,18 @@ fun ColumnScope.HomeKeySection(config: LauncherConfig) {
         val color = if (enabled) Color(0xFF7BD389) else FoyerTokens.Error
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
     }
-    Note(tr("Ohne Bedienungshilfe funktioniert die Home-Taste nicht und das Handy kann den Fernseher nicht steuern.", "Without the accessibility service, the Home button does not work and the phone cannot control the TV."))
+    Note(tr("Ohne Bedienungshilfe funktionieren Home-Taste und eigene Tasten nicht und das Handy kann den Fernseher nicht steuern.", "Without the accessibility service, the Home button and your own buttons do not work and the phone cannot control the TV."))
     KeyBindingsBlock(config, enabled)
 }
 
-// ---- Own keys ----
+// ---- Own buttons ----
 
-private fun keyName(code: Int) = android.view.KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")
+/** "Music button", or "Button 12" for keys Android only numbers. */
+private fun keyName(code: Int): String {
+    val name = android.view.KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("BUTTON_")
+        .replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+    return tr("Taste $name", if (name.first().isDigit()) "Button $name" else "$name button")
+}
 
 @Composable
 private fun ColumnScope.KeyBindingsBlock(config: LauncherConfig, serviceOn: Boolean) {
@@ -618,17 +622,17 @@ private fun ColumnScope.KeyBindingsBlock(config: LauncherConfig, serviceOn: Bool
     val label: (String?) -> String = { pkg -> pkg?.let { p -> apps.firstOrNull { it.packageName == p }?.label ?: p } ?: "–" }
     var capturing by remember { mutableStateOf(false) }
     var editingKey by remember { mutableStateOf<Int?>(null) }
-    Group(tr("Eigene Tasten", "Own keys"))
+    Group(tr("Eigene Tasten", "Own buttons"))
     config.keyBindings.forEach { b ->
         SettingItem(
-            tr("Taste ${keyName(b.keyCode)}", "Key ${keyName(b.keyCode)}"),
+            keyName(b.keyCode),
             subtitle = tr("1× ${label(b.single)} · 2× ${label(b.double)} · lang ${label(b.long)}", "1× ${label(b.single)} · 2× ${label(b.double)} · long ${label(b.long)}"),
             onClick = { editingKey = b.keyCode },
         )
     }
-    SettingItem(tr("Taste belegen", "Assign a key"), subtitle = tr("Taste drücken, dann Apps wählen", "Press a key, then choose apps"), onClick = { capturing = true })
+    SettingItem(tr("Taste belegen", "Assign a button"), subtitle = tr("Taste drücken, dann Apps wählen", "Press a button, then choose apps"), onClick = { capturing = true })
     Note(
-        tr("Eine belegte Taste macht nur noch, was hier steht. Steuerkreuz, OK, Zurück, Home und Lautstärke bleiben frei.", "An assigned key only does what is set here. D-pad, OK, Back, Home and volume stay untouched.") +
+        tr("Eine belegte Taste macht nur noch, was hier steht. Steuerkreuz, OK, Zurück, Home und Lautstärke bleiben frei.", "An assigned button only does what is set here. D-pad, OK, Back, Home and volume stay untouched.") +
             if (serviceOn) "" else tr(" Braucht die Bedienungshilfe „Foyer“.", " Needs the accessibility service \"Foyer\"."),
     )
     if (capturing) KeyCaptureDialog(onKey = { code -> capturing = false; editingKey = code }, onDismiss = { capturing = false })
@@ -637,14 +641,14 @@ private fun ColumnScope.KeyBindingsBlock(config: LauncherConfig, serviceOn: Bool
 
 @Composable
 private fun KeyCaptureDialog(onKey: (Int) -> Unit, onDismiss: () -> Unit) {
-    var hint by remember { mutableStateOf(tr("Drück jetzt die Taste auf der Fernbedienung. Zurück bricht ab.", "Press the key on the remote now. Back cancels.")) }
+    var hint by remember { mutableStateOf(tr("Drück jetzt die Taste auf der Fernbedienung. Zurück bricht ab.", "Press the button on the remote now. Back cancels.")) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         KeyCapture.start()
         onDispose { KeyCapture.stop() }
     }
     // Keys the system handles itself (Netflix, YouTube …) only reach the accessibility service.
     LaunchedEffect(Unit) { KeyCapture.captured.collect { onKey(it) } }
-    FoyerDialog(tr("Taste belegen", "Assign a key"), onDismiss) { first ->
+    FoyerDialog(tr("Taste belegen", "Assign a button"), onDismiss) { first ->
         Box(
             Modifier
                 .fillMaxWidth()
@@ -656,7 +660,7 @@ private fun KeyCaptureDialog(onKey: (Int) -> Unit, onDismiss: () -> Unit) {
                     when {
                         code == android.view.KeyEvent.KEYCODE_BACK -> false
                         KeyBindings.canBind(code) -> { KeyCapture.report(code); true }
-                        else -> { hint = tr("Diese Taste bleibt frei (${keyName(code)}). Nimm eine andere, Zurück bricht ab.", "This key stays untouched (${keyName(code)}). Pick another one, Back cancels."); true }
+                        else -> { hint = tr("Diese Taste bleibt frei (${keyName(code)}). Nimm eine andere, Zurück bricht ab.", "This button stays untouched (${keyName(code)}). Pick another one, Back cancels."); true }
                     }
                 }
                 .clip(RoundedCornerShape(12.dp))
@@ -670,12 +674,12 @@ private fun KeyCaptureDialog(onKey: (Int) -> Unit, onDismiss: () -> Unit) {
 private fun KeyBindingDialog(config: LauncherConfig, keyCode: Int, label: (String?) -> String, onDismiss: () -> Unit) {
     val b = KeyBindings.find(config, keyCode)
     var picking by remember { mutableStateOf<KeyPress?>(null) }
-    FoyerDialog(tr("Taste ${keyName(keyCode)}", "Key ${keyName(keyCode)}"), onDismiss, subtitle = tr("Welche App öffnet die Taste?", "Which app does the key open?")) { first ->
+    FoyerDialog(keyName(keyCode), onDismiss, subtitle = tr("Welche App öffnet die Taste?", "Which app does the button open?")) { first ->
         SettingItem(tr("Einmal drücken", "Press once"), Modifier.focusRequester(first), subtitle = label(b?.single), onClick = { picking = KeyPress.SINGLE })
         SettingItem(tr("Zweimal drücken", "Press twice"), subtitle = label(b?.double), onClick = { picking = KeyPress.DOUBLE })
         SettingItem(tr("Lang drücken", "Long press"), subtitle = label(b?.long), onClick = { picking = KeyPress.LONG })
         if (b != null) {
-            SettingItem(tr("Belegung löschen", "Remove assignment"), subtitle = tr("Die Taste macht wieder, was sie ohne Foyer macht", "The key does again what it does without Foyer"), onClick = {
+            SettingItem(tr("Belegung löschen", "Remove assignment"), subtitle = tr("Die Taste macht wieder, was sie ohne Foyer macht", "The button does again what it does without Foyer"), onClick = {
                 edit { KeyBindings.remove(it, keyCode) }
                 onDismiss()
             })
@@ -703,90 +707,6 @@ private fun AppPickerDialog(current: String?, onPick: (String?) -> Unit, onDismi
             }
         }
     }
-}
-
-// ---- Stremio (only when installed) ----
-
-@Composable
-private fun StremioBlock() {
-    val status by FoyerGraph.stremio.status.collectAsStateWithLifecycle()
-    if (!status.installed) return
-    var signingIn by remember { mutableStateOf(false) }
-    Group("Stremio")
-    if (status.accountLinked) {
-        SettingItem(
-            tr("Konto verknüpft", "Account linked"),
-            subtitle = listOfNotNull(status.accountEmail, status.lastError).joinToString(" · ").ifEmpty { null },
-            onClick = { HomeModule.scope.launch { FoyerGraph.stremio.logout() } },
-        ) { Text(tr("Trennen", "Unlink"), style = FoyerType.Small) }
-    } else {
-        SettingItem(
-            tr("Mit Stremio-Konto anmelden", "Sign in with your Stremio account"),
-            subtitle = tr("Optional. Ohne Konto zeigt Foyer nur den Verlauf auf diesem Gerät", "Optional. Without an account, Foyer only shows this device's history"),
-            onClick = { signingIn = true },
-        )
-    }
-    if (signingIn) StremioLoginDialog(onDismiss = { signingIn = false })
-}
-
-/** The password goes to Stremio once and is not stored. */
-@Composable
-private fun StremioLoginDialog(onDismiss: () -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val passwordFocus = remember { FocusRequester() }
-    val submit: () -> Unit = {
-        if (!busy && email.isNotBlank() && password.isNotEmpty()) {
-            busy = true
-            error = null
-            scope.launch {
-                FoyerGraph.stremio.login(email, password)
-                    .onSuccess { onDismiss() }
-                    .onFailure { error = it.message ?: tr("Anmeldung fehlgeschlagen.", "Sign-in failed.") }
-                busy = false
-            }
-        }
-    }
-    FoyerDialog(tr("Stremio-Konto", "Stremio account"), onDismiss) { first ->
-        Text(tr("E-Mail", "Email"), style = FoyerType.Small)
-        LoginField(email, { email = it }, Modifier.focusRequester(first),
-            KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = ImeAction.Next),
-            KeyboardActions(onNext = { passwordFocus.requestFocus() }))
-        Spacer(Modifier.height(10.dp))
-        Text(tr("Passwort", "Password"), style = FoyerType.Small)
-        LoginField(password, { password = it }, Modifier.focusRequester(passwordFocus),
-            KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
-            KeyboardActions(onDone = { submit() }), secret = true)
-        Spacer(Modifier.height(8.dp))
-        Text(error ?: tr("Geht direkt an Stremio. Foyer speichert das Passwort nicht.", "Goes straight to Stremio. Foyer does not store the password."), style = FoyerType.Small)
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FoyerButton(if (busy) tr("Melde an …", "Signing in …") else tr("Anmelden", "Sign in"), onClick = submit, primary = true)
-            FoyerButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
-        }
-    }
-}
-
-@Composable
-private fun LoginField(value: String, onChange: (String) -> Unit, modifier: Modifier, options: KeyboardOptions, actions: KeyboardActions, secret: Boolean = false) {
-    BasicTextField(
-        value = value,
-        onValueChange = { onChange(it.take(200)) },
-        singleLine = true,
-        textStyle = FoyerType.Label,
-        cursorBrush = SolidColor(LocalAccent.current),
-        visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = options,
-        keyboardActions = actions,
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(FoyerTokens.SurfaceHigh)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-    )
 }
 
 // ---- Phone ----

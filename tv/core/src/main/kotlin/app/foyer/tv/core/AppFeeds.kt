@@ -19,20 +19,14 @@ data class FeedContent(
 object AppFeeds {
     private val CONTINUE_TITLE = Regex("weiterschau|weiterh[öo]r|fortsetz|continue|keep watching|resume", RegexOption.IGNORE_CASE)
 
-    /**
-     * [published]: what the apps publish to Android TV. [own]: "continue" titles per app from an optional
-     * integration (e.g. a linked account); they win over the published ones.
-     */
-    fun of(published: List<ContentRow>, own: Map<String, List<ContentItem>> = emptyMap()): List<FeedContent> {
+    /** [published]: what the apps publish to Android TV. */
+    fun of(published: List<ContentRow>): List<FeedContent> {
         val byApp = published.filter { it.packageName.isNotEmpty() && it.items.isNotEmpty() }.groupBy { it.packageName }
-        val packages = byApp.keys + own.filterValues { it.isNotEmpty() }.keys
-        return packages.flatMap { pkg ->
-            val rows = byApp[pkg].orEmpty()
+        return byApp.flatMap { (pkg, rows) ->
             val watchNext = rows.filter { it.id.startsWith(WATCH_NEXT_APP_PREFIX) }
             val channels = rows - watchNext.toSet()
             val continueChannel = channels.firstOrNull { CONTINUE_TITLE.containsMatchIn(it.title) }
-            val items = own[pkg].orEmpty()
-                .ifEmpty { continueChannel?.items.orEmpty() }
+            val items = continueChannel?.items.orEmpty()
                 .ifEmpty { watchNext.flatMap { it.items } }
             val result = ArrayList<FeedContent>()
             if (items.isNotEmpty()) {
@@ -56,11 +50,8 @@ object AppFeeds {
     /** Current feeds of this TV, for settings and the phone. */
     fun current(graph: FoyerGraph = FoyerGraph, source: ContentRowsSource = graph.contentRows): List<AppFeed> {
         val labels = graph.appCatalog.apps.value.associate { it.packageName to it.label }
-        return of(source.feeds.value, ownItems(graph))
+        return of(source.feeds.value)
             .map { AppFeed(it.packageName, it.key, labels[it.packageName] ?: it.packageName, it.title, it.items.size) }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.appLabel })
     }
-
-    fun ownItems(graph: FoyerGraph = FoyerGraph): Map<String, List<ContentItem>> =
-        graph.stremio.status.value.packageName?.let { mapOf(it to graph.stremio.continueWatching.value) }.orEmpty()
 }

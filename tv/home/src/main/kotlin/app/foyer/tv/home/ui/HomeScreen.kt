@@ -83,12 +83,8 @@ fun HomeScreen(state: HomeState, onOpenSettings: () -> Unit, onLaunchFailed: (St
     val feeds by content.feeds.collectAsStateWithLifecycle()
     val availability by content.availability.collectAsStateWithLifecycle()
     val connected by FoyerGraph.link.connectedDevices.collectAsStateWithLifecycle()
-    val stremioItems by FoyerGraph.stremio.continueWatching.collectAsStateWithLifecycle()
-    val stremioStatus by FoyerGraph.stremio.status.collectAsStateWithLifecycle()
-    val stremioPackage = stremioStatus.packageName
-    val rows = remember(config, apps, contentRows, feeds, availability, stremioItems, stremioPackage) {
-        val own = stremioPackage?.let { mapOf(it to stremioItems) }.orEmpty()
-        buildHomeRows(config, apps, contentRows, availability == ContentAvailability.AVAILABLE, feeds, own)
+    val rows = remember(config, apps, contentRows, feeds, availability) {
+        buildHomeRows(config, apps, contentRows, availability == ContentAvailability.AVAILABLE, feeds)
     }
     val update by FoyerGraph.selfUpdate.offer.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -436,9 +432,4 @@ private fun Modifier.fadingEdges() = this
         )
     }
 
-/** Opens a content item. Apps with an integration of their own get the first try. */
-internal fun openContent(item: app.foyer.tv.core.ContentItem): Boolean {
-    val stremio = FoyerGraph.stremio
-    if (item.packageName == stremio.status.value.packageName && stremio.open(item)) return true
-    return HomeModule.content.open(item)
-}
+internal fun openContent(item: app.foyer.tv.core.ContentItem): Boolean = HomeModule.content.open(item)

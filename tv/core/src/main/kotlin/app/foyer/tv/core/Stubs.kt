@@ -83,14 +83,6 @@ internal object Stubs {
     }
 
     object Stremio : StremioService {
-        override val status: StateFlow<StremioStatus> =
-            MutableStateFlow(StremioStatus(installed = false, packageName = null, accountLinked = false, accountEmail = null, lastError = null))
-        override val continueWatching: StateFlow<List<ContentItem>> = MutableStateFlow(emptyList())
-        override fun refresh() {}
-        override fun open(item: ContentItem) = false
         override fun openTarget(target: String) = false
-        override suspend fun login(email: String, password: String): Result<Unit> =
-            Result.failure(UnsupportedOperationException("Stremio not installed"))
-        override suspend fun logout() {}
     }
 }

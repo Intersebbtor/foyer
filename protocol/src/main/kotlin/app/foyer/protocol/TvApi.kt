@@ -8,7 +8,6 @@ import app.foyer.protocol.model.InstallStatus
 import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.ReceivedFile
 import app.foyer.protocol.model.RemoteKey
-import app.foyer.protocol.model.StremioInfo
 import app.foyer.protocol.model.SystemInfo
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,11 +59,6 @@ interface TvSession : AutoCloseable {
     /** What the TV's apps offer as rows. */
     suspend fun contentFeeds(): List<AppFeed> = throw LinkException(ErrorCode.unsupported, "content.feeds")
 
-    // Stremio (added for task S; defaults keep older implementations compiling).
-    suspend fun stremioStatus(): StremioInfo = throw LinkException(ErrorCode.unsupported, "stremio")
-    /** Password goes to the TV over the paired TLS link; the TV keeps only the auth key. */
-    suspend fun stremioLogin(email: String, password: String): StremioInfo = throw LinkException(ErrorCode.unsupported, "stremio")
-    suspend fun stremioLogout(): StremioInfo = throw LinkException(ErrorCode.unsupported, "stremio")
     /** stremio:// link, IMDb id/URL or web.stremio.com link; opens in Stremio on the TV. */
     suspend fun stremioOpen(target: String): Unit = throw LinkException(ErrorCode.unsupported, "stremio")
 }

@@ -162,32 +162,11 @@ interface LinkService {
 
 data class PairedDevice(val name: String, val fingerprint: String, val pairedAtEpochMs: Long)
 
-/** Stremio integration (task S). Local Watch Next always; account library only if the user linked an account. */
+/** Opens titles shared from the phone in the Stremio app. Stremio's lists come in like those of any other app. */
 interface StremioService {
-    val status: StateFlow<StremioStatus>
-
-    /** Continue-watching items, newest first. Empty if Stremio is not installed. */
-    val continueWatching: StateFlow<List<ContentItem>>
-
-    fun refresh()
-    fun open(item: ContentItem): Boolean
-
     /**
      * Opens a Stremio target in the Stremio app: a stremio:// link, an IMDb id/URL or a web.stremio.com link.
      * Returns false if it cannot be parsed or Stremio is missing.
      */
     fun openTarget(target: String): Boolean
-
-    /** Logs in at the Stremio API; stores only the auth key, never the password. */
-    suspend fun login(email: String, password: String): Result<Unit>
-    suspend fun logout()
 }
-
-data class StremioStatus(
-    val installed: Boolean,
-    val packageName: String?,
-    val accountLinked: Boolean,
-    val accountEmail: String?,
-    /** Last API error in German, null if fine or not linked. */
-    val lastError: String?,
-)

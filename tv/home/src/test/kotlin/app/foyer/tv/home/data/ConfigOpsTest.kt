@@ -128,16 +128,10 @@ class ConfigOpsTest {
             ContentRow("s1", s, "Weiterschauen", listOf(item("a", s, "stremio:///detail/movie/tt1234567"))),
             ContentRow("s2", s, "Bibliothek - Filme", listOf(item("b", s))),
         )
-        val local = buildHomeRows(c, emptyList(), published, true, own = mapOf(s to emptyList()))
+        val local = buildHomeRows(c, emptyList(), published, true)
         assertEquals(listOf("a"), ids(local.first()))
         assertTrue((local.first().items.first() as ContentEntry).item.backdropUri!!.contains("tt1234567"))
         assertFalse(local.any { it.id == "content:s1" }, "not shown twice")
         assertTrue(local.any { it.id == "content:s2" })
-        // Titles from the linked account win, also without the permission to read other apps.
-        assertEquals(listOf("x"), ids(buildHomeRows(c, emptyList(), published, true, own = mapOf(s to listOf(item("x", s)))).first()))
-        assertEquals(listOf("x"), ids(buildHomeRows(c, emptyList(), published, false, own = mapOf(s to listOf(item("x", s)))).first()))
-        // Without a row of its own the account list joins the shared rows, once.
-        val shared = buildHomeRows(LauncherConfig(), emptyList(), published, true, own = mapOf(s to listOf(item("x", s))))
-        assertEquals(listOf("content:own:$s", "content:s2"), shared.map { it.id }.filter { it.startsWith("content:") })
     }
 }

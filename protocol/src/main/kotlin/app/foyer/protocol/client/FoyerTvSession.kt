@@ -35,10 +35,7 @@ import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.ReceivedFile
 import app.foyer.protocol.model.RemoteKey
 import app.foyer.protocol.model.SystemInfo
-import app.foyer.protocol.model.StremioInfo
-import app.foyer.protocol.StremioLoginBody
 import app.foyer.protocol.StremioOpenBody
-import app.foyer.protocol.StremioStatusBody
 import app.foyer.protocol.model.AppInfo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -218,20 +215,6 @@ class FoyerTvSession internal constructor(
 
     override suspend fun openFile(name: String) =
         call(MessageType.FILE_OPEN, json(FileNameBody.serializer(), FileNameBody(name)))
-
-    override suspend fun stremioStatus(): StremioInfo =
-        call(MessageType.STREMIO_STATUS, ClientConnection.EMPTY, StremioStatusBody.serializer()).info
-
-    override suspend fun stremioLogin(email: String, password: String): StremioInfo =
-        call(
-            MessageType.STREMIO_LOGIN,
-            json(StremioLoginBody.serializer(), StremioLoginBody(email, password)),
-            StremioStatusBody.serializer(),
-            timeoutMs = 45_000,
-        ).info
-
-    override suspend fun stremioLogout(): StremioInfo =
-        call(MessageType.STREMIO_LOGOUT, ClientConnection.EMPTY, StremioStatusBody.serializer()).info
 
     override suspend fun stremioOpen(target: String) =
         call(MessageType.STREMIO_OPEN, json(StremioOpenBody.serializer(), StremioOpenBody(target)))

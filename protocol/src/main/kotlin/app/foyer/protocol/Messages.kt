@@ -8,7 +8,6 @@ import app.foyer.protocol.model.InstallStatus
 import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.ReceivedFile
 import app.foyer.protocol.model.RemoteKey
-import app.foyer.protocol.model.StremioInfo
 import app.foyer.protocol.model.SystemInfo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -52,10 +51,6 @@ object MessageType {
     const val FILE_OPEN = "file.open"
     const val SYSTEM_INFO = "system.info"
     const val SYSTEM_INFO_OK = "system.info.ok"
-    const val STREMIO_STATUS = "stremio.status"
-    const val STREMIO_STATUS_OK = "stremio.status.ok"
-    const val STREMIO_LOGIN = "stremio.login"
-    const val STREMIO_LOGOUT = "stremio.logout"
     const val STREMIO_OPEN = "stremio.open"
     const val CONTENT_FEEDS = "content.feeds"
     const val CONTENT_FEEDS_OK = "content.feeds.ok"
@@ -97,6 +92,4 @@ object MessageType {
 @Serializable data class ConfigChangedBody(val revision: Long)
 @Serializable data class InputFocusBody(val focus: InputFocus)
 @Serializable data class InstallStatusBody(val status: InstallStatus)
-@Serializable data class StremioStatusBody(val info: StremioInfo)
-@Serializable data class StremioLoginBody(val email: String, val password: String)
 @Serializable data class StremioOpenBody(val target: String)

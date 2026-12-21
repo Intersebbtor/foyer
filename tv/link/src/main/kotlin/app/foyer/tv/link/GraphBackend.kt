@@ -21,10 +21,7 @@ import app.foyer.protocol.ContentFeedsBody
 import app.foyer.protocol.ErrorBody
 import app.foyer.protocol.ErrorCode
 import app.foyer.protocol.MessageType
-import app.foyer.protocol.StremioLoginBody
 import app.foyer.protocol.StremioOpenBody
-import app.foyer.protocol.StremioStatusBody
-import app.foyer.protocol.model.StremioInfo
 import app.foyer.protocol.server.ExtensionResponse
 import app.foyer.protocol.server.FileSink
 import kotlinx.serialization.json.Json
@@ -153,38 +150,12 @@ internal class GraphBackend(private val context: Context, private val graph: Foy
             MessageType.CONTENT_FEEDS_OK,
             extensionJson.encodeToJsonElement(ContentFeedsBody.serializer(), ContentFeedsBody(AppFeeds.current(graph))),
         )
-        MessageType.STREMIO_STATUS -> stremioStatus()
-        MessageType.STREMIO_LOGIN -> {
-            val request = extensionJson.decodeFromJsonElement(StremioLoginBody.serializer(), body)
-            graph.stremio.login(request.email, request.password).fold(
-                onSuccess = { stremioStatus() },
-                onFailure = { extensionError(ErrorCode.denied, it.message ?: tr("Anmeldung bei Stremio fehlgeschlagen.", "Stremio sign-in failed.")) },
-            )
-        }
-        MessageType.STREMIO_LOGOUT -> {
-            graph.stremio.logout()
-            stremioStatus()
-        }
         MessageType.STREMIO_OPEN -> {
             val request = extensionJson.decodeFromJsonElement(StremioOpenBody.serializer(), body)
             if (graph.stremio.openTarget(request.target)) ExtensionResponse(MessageType.OK)
             else extensionError(ErrorCode.not_found, tr("Stremio konnte das nicht öffnen.", "Stremio could not open this."))
         }
         else -> null
-    }
-
-    private fun stremioStatus(): ExtensionResponse {
-        val status = graph.stremio.status.value
-        val info = StremioInfo(
-            installed = status.installed,
-            accountLinked = status.accountLinked,
-            accountEmail = status.accountEmail,
-            lastError = status.lastError,
-        )
-        return ExtensionResponse(
-            MessageType.STREMIO_STATUS_OK,
-            extensionJson.encodeToJsonElement(StremioStatusBody.serializer(), StremioStatusBody(info)),
-        )
     }
 
     private fun extensionError(code: ErrorCode, message: String) = ExtensionResponse(

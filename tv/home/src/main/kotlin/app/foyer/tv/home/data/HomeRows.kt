@@ -9,7 +9,6 @@ import app.foyer.protocol.model.isFeedRow
 import app.foyer.tv.core.AppFeeds
 import app.foyer.tv.core.ContentItem
 import app.foyer.tv.core.ContentRow
-import app.foyer.tv.core.FeedContent
 import app.foyer.tv.core.WATCH_NEXT_APP_PREFIX
 
 @Immutable
@@ -55,8 +54,6 @@ fun buildHomeRows(
     contentAvailable: Boolean,
     /** Everything the apps publish, see ContentRowsSource.feeds. */
     published: List<ContentRow> = contentRows,
-    /** "Continue" titles per app from an optional integration, see [AppFeeds.of]. */
-    own: Map<String, List<ContentItem>> = emptyMap(),
 ): List<HomeRow> {
     val byPackage = apps.filterNot { it.hidden || it.packageName in config.hiddenPackages }
         .associateBy { it.packageName }
@@ -65,7 +62,7 @@ fun buildHomeRows(
         .filter { it.kind == RowKind.FAVORITES || it.kind == RowKind.CATEGORY }
         .flatMapTo(HashSet()) { it.packages }
 
-    val feeds = if (config.contentRows.enabled) AppFeeds.of(if (contentAvailable) published else emptyList(), own) else emptyList()
+    val feeds = if (config.contentRows.enabled) AppFeeds.of(if (contentAvailable) published else emptyList()) else emptyList()
     // Rows of their own, also hidden ones: their titles never show up a second time in the shared rows.
     val feedOfRow = config.rows.filter { it.isFeedRow }.mapNotNull { row ->
         AppFeed.parse(row.id)?.let { (pkg, key) -> AppFeeds.find(feeds, pkg, key) }?.let { row.id to it }
@@ -85,9 +82,9 @@ fun buildHomeRows(
             RowKind.CONTENT -> {
                 if (row.isFeedRow) {
                     val feed = feedOfRow[row.id] ?: continue
-                    result += posterRow(row.id, row.id, RowKind.CONTENT, row.title, feed.items.map { if (feed.packageName in own) withBackdrop(it) else it })
+                    result += posterRow(row.id, row.id, RowKind.CONTENT, row.title, feed.items)
                 } else {
-                    result += sharedContentRows(row.id, config, contentRows.takeIf { contentAvailable }.orEmpty(), feeds, own, taken, byPackage)
+                    result += sharedContentRows(row.id, config, contentRows.takeIf { contentAvailable }.orEmpty(), taken)
                 }
             }
             RowKind.STREMIO -> Unit // LauncherConfig.migrated() replaced it
@@ -107,35 +104,22 @@ private fun sharedContentRows(
     rowId: String,
     config: LauncherConfig,
     contentRows: List<ContentRow>,
-    feeds: List<FeedContent>,
-    own: Map<String, List<ContentItem>>,
     taken: Set<String>,
-    apps: Map<String, AppInfo>,
 ): List<HomeRow> {
     if (!config.contentRows.enabled) return emptyList()
     fun shown(pkg: String) = config.contentRows.perApp[pkg] != false
     val result = ArrayList<HomeRow>()
-    val done = HashSet(taken)
-    // Titles from an integration replace what the same app publishes as "continue watching".
-    val hasOwnRow = config.rows.mapNotNullTo(HashSet()) { row -> AppFeed.parse(row.id)?.takeIf { it.second == AppFeed.CONTINUE }?.first }
-    for (feed in feeds) {
-        val pkg = feed.packageName
-        if (feed.key != AppFeed.CONTINUE || own[pkg].isNullOrEmpty() || pkg in hasOwnRow || !shown(pkg)) continue
-        done += feed.sourceIds
-        val title = listOfNotNull(apps[pkg]?.label, feed.title).joinToString(" · ")
-        result += posterRow("content:own:$pkg", rowId, RowKind.CONTENT, title, feed.items.map(::withBackdrop))
-    }
     for (content in contentRows) {
-        if (!shown(content.packageName) || content.id in done) continue
-        val items = content.items.filterNot { content.packageName.isEmpty() && WATCH_NEXT_APP_PREFIX + it.packageName in done }
+        if (!shown(content.packageName) || content.id in taken) continue
+        val items = content.items.filterNot { content.packageName.isEmpty() && WATCH_NEXT_APP_PREFIX + it.packageName in taken }
         if (items.isNotEmpty()) result += posterRow("content:" + content.id, rowId, RowKind.CONTENT, content.title, items)
     }
     return result
 }
 
-private val IMDB_ID = Regex("""tt\d{6,10}""")
+private val IMDB_ID = Regex("""(?<![A-Za-z0-9])tt\d{6,10}(?![A-Za-z0-9])""")
 
-/** For apps with an integration: channel items carry no wide image, metahub.space has one per IMDb title. */
+/** Channel items carry no wide image. If a title links to an IMDb id, metahub.space has one. */
 fun withBackdrop(item: ContentItem): ContentItem {
     if (item.backdropUri != null) return item
     val id = listOfNotNull(item.intentUri, item.id).firstNotNullOfOrNull { IMDB_ID.find(it)?.value } ?: return item
@@ -147,7 +131,7 @@ fun withBackdrop(item: ContentItem): ContentItem {
  * (e.g. a "continue watching" service) is one more `when` branch above calling this.
  */
 fun posterRow(id: String, configRowId: String, kind: RowKind, title: String, items: List<ContentItem>) =
-    HomeRow(id, configRowId, kind, title, TileStyle.POSTER, items.map(::ContentEntry))
+    HomeRow(id, configRowId, kind, title, TileStyle.POSTER, items.map { ContentEntry(withBackdrop(it)) })
 
 /** Image the hero shows for a content item: the wide backdrop if the source has one. */
 fun heroImageUri(item: ContentItem): String? = item.backdropUri ?: item.posterUri

@@ -61,12 +61,3 @@ data class SystemInfo(
     val accessibilityEnabled: Boolean,
     val canInstallApks: Boolean,
 )
-
-@Serializable
-data class StremioInfo(
-    val installed: Boolean,
-    val accountLinked: Boolean,
-    val accountEmail: String? = null,
-    /** German error text of the last API call, null if fine. */
-    val lastError: String? = null,
-)

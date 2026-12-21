@@ -64,7 +64,7 @@ enum class Section(private val titleText: () -> String, private val summaryText:
     LOOK({ tr("Darstellung", "Appearance") }, { tr("Sprache, Layout, Kachelgröße, Farbe", "Language, layout, tile size, color") }),
     CONTENT({ tr("Inhalts-Zeilen", "Content rows") }, { tr("Vorschauen anderer Apps", "Previews from other apps") }),
     HIDDEN({ tr("Ausgeblendete Apps", "Hidden apps") }, { tr("Wieder einblenden", "Show again") }),
-    HOME({ tr("Tasten", "Keys") }, { tr("Home-Taste und eigene Tasten", "Home button and own keys") }),
+    HOME({ tr("Tasten", "Buttons") }, { tr("Belege die Tasten deiner Fernbedienung, wie du willst", "Remap buttons on your remote for custom behavior") }),
     PHONE({ tr("Handy", "Phone") }, { tr("Koppeln und verwalten", "Pair and manage") }),
     ABOUT({ tr("Über Foyer", "About Foyer") }, { tr("Version, Einrichtung", "Version, setup") }),
     ;

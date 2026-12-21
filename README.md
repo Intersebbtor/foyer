@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/tv-home.jpg" alt="Foyer home screen on a TV" width="860">
+  <img src="docs/images/tv-home.jpg" alt="Foyer home screen: six favorite apps over a mountain lake, nothing else" width="860">
 </p>
 
 <h1 align="center">Foyer</h1>
@@ -24,6 +24,12 @@ The stock Google TV home screen is a shop window: banners, sponsored rows, thing
 Foyer replaces it with what you actually use: your apps, a beautiful wallpaper and, if you like, "continue watching".
 It is built for the NVIDIA SHIELD TV and should run on any Android TV 11+ device.
 
+**As calm as above, or as full as you like.** Give Netflix, YouTube, Spotify, Stremio and others a row of their own, in your order:
+
+<p align="center">
+  <img src="docs/images/tv-rows.jpg" alt="Foyer with a row each for Stremio, Netflix, YouTube and Spotify" width="860">
+</p>
+
 ## Features
 
 **On the TV**
@@ -33,7 +39,7 @@ It is built for the NVIDIA SHIELD TV and should run on any Android TV 11+ device
 - **A row for any video or music app**: "continue watching", watchlist or recommendations from Netflix, Disney+, Prime Video, Spotify and others, each as its own row. [How it works](#app-rows)
 - **Wallpapers**: a color gradient, your own photo, rotating photos from Wikimedia Commons, or the top images of any subreddit.
 - **Home button takeover**: pressing Home opens Foyer instead of the stock launcher.
-- **Own key bindings**: give any remote button (for example the Netflix button) a new job: open an app on a single, double or long press.
+- **Remap your remote**: give any button (for example the Netflix button) a new job: open an app on a single, double or long press.
 - **Updates without searching**: a new version announces itself, from your phone or, without a phone, from GitHub. "Later" is always fine.
 - **Hide apps** you never use; everything else stays one click away.
 - **English or German**: follows the device language, or pick one in Settings → Appearance.
@@ -42,20 +48,22 @@ It is built for the NVIDIA SHIELD TV and should run on any Android TV 11+ device
 
 - **Sets up the TV for you**: finds the TV, installs Foyer on it, switches on what Foyer needs and pairs. No computer.
 - **Pair again by QR code** any time. The connection is encrypted and pinned to your TV.
-- **Remote control**: D-pad, touchpad, keyboard input, volume and media keys.
+- **Remote control**: D-pad, touchpad, keyboard input, Home, Back and Play.
 - **Arrange the launcher** with drag and drop, pick the wallpaper, change the look.
 - **Send files** to the TV, including APKs to install.
 - **Share to TV**: share an IMDb or Stremio link from any phone app and it opens on the TV.
 - **Update the TV from the phone**: the companion carries the matching TV app. When it connects to a TV with an older Foyer, it sends the update over your home network by itself. On the TV you choose "Update now" or "Later".
 
 <p align="center">
-  <img src="docs/images/phone-remote.jpg" alt="Remote control on the phone" height="420">
+  <img src="docs/images/phone-remote.jpg" alt="Remote control on the phone" width="250">
   &nbsp;
-  <img src="docs/images/phone-launcher.jpg" alt="Arranging rows on the phone" height="240">
+  <img src="docs/images/phone-launcher.jpg" alt="Arranging apps and rows on the phone" width="250">
+  &nbsp;
+  <img src="docs/images/phone-look.jpg" alt="Choosing wallpaper, accent color and tile size on the phone" width="250">
 </p>
 
 <p align="center">
-  <img src="docs/images/tv-keys.jpg" alt="Key bindings in the TV settings" width="700">
+  <img src="docs/images/tv-buttons.jpg" alt="TV settings: the Music and Guide buttons open other apps" width="700">
 </p>
 
 <a id="app-rows"></a>
@@ -70,7 +78,7 @@ Both show what your installed apps offer right now. You can rename, move and hid
 
 What appears is up to each app. Seen so far: Netflix, Disney+, Prime Video, Spotify, YouTube, ARTE, ARD, ZDF, RTL+, Joyn, KiKA, Stremio and GeForce NOW. If an app is missing, open it once on the TV. If it publishes nothing, Foyer has nothing to show.
 
-Stremio can also be linked with an account (optional), so titles you started on other devices show up too.
+There is nothing to sign in to in Foyer. You are signed in to the apps themselves, they hand their lists to Android TV, and Foyer reads them there.
 
 <a id="privacy"></a>
 ## Privacy
@@ -84,9 +92,8 @@ Foyer only goes online for these features, and each one can be switched off:
 |---|---|---|
 | Wikimedia wallpaper | `commons.wikimedia.org`, `*.wikimedia.org` (images) | Wallpaper set to "Wikimedia" |
 | Reddit wallpaper | `reddit.com`, `*.redd.it` (images) | Wallpaper set to "Reddit" with an app ID you entered |
-| Posters for content rows | HTTPS image hosts of the apps | "Load preview images from the internet" on (can be switched off) |
+| Posters for content rows | HTTPS image hosts of the apps, `images.metahub.space` (wide images for titles with an IMDb ID) | "Load preview images from the internet" on (can be switched off) |
 | Update check without a phone | `api.github.com`, `github.com`, `*.githubusercontent.com` (download) | Once a day while no phone is paired (can be switched off) |
-| Stremio titles from your account | `api.strem.io` | Only after you log in to Stremio in Foyer |
 
 The Reddit app ID field is empty by default. Foyer ships no keys, tokens or accounts.
 
@@ -101,6 +108,8 @@ You need an Android TV or TV box with **Android 11 or newer**. Pick one way:
 |---|---|
 | an Android phone (Android 10+) | [A. From the phone](#from-phone), no computer, about 3 minutes |
 | an iPhone, or no phone at hand | [B. On the TV](#on-tv), Foyer works completely without the phone app |
+
+> **Switch off other launchers and button remappers first.** Projectivy, for example, can block the question whether the TV allows debugging, and apps such as Button Mapper can catch button presses before Foyer sees them. On the TV: Settings → Device Preferences → Accessibility, then turn off their services.
 
 <a id="from-phone"></a>
 ### A. From your Android phone
@@ -139,9 +148,9 @@ TVs that only offer "Wireless debugging" with a pairing code are not supported b
    github.com/Intersebbtor/foyer/releases/latest/download/foyer-tv.apk
    ```
 
-3. Open Foyer. It guides you to the accessibility service "Foyer" (needed for the Home button and key bindings). Android shows a general warning there, as for every accessibility service. Skip the phone step.
+3. Open Foyer. It guides you to the accessibility service "Foyer" (needed for the Home button and your own buttons). Android shows a general warning there, as for every accessibility service. Skip the phone step.
 
-Everything is set on the TV: rows, wallpaper, look, key bindings, language and the optional Stremio account. Only sending files or your own photo and using the phone as a remote need the companion app, which is for Android.
+Everything is set on the TV: rows, wallpaper, look, buttons and language. Only sending files or your own photo and using the phone as a remote need the companion app, which is for Android.
 
 With a computer, `adb connect <tv-ip>:5555` and `adb install foyer-tv.apk` work as well.
 
@@ -195,9 +204,9 @@ Release builds are signed with the key from `keystore.properties` (not in the re
 | `protocol` | Shared data model and the TV ↔ phone link protocol ([spec](docs/PROTOCOL.md)) |
 | `tv:app` | TV application shell |
 | `tv:home` | Home screen, settings, wallpapers |
-| `tv:system` | Accessibility service: Home button, key bindings, remote input |
+| `tv:system` | Accessibility service: Home button, remapped buttons, remote input |
 | `tv:channels` | Rows from other apps (preview channels, "continue watching") |
-| `tv:stremio` | Optional: titles from a Stremio account, opening shared links |
+| `tv:stremio` | Opens links shared from the phone in Stremio |
 | `tv:link` | Pairing and the encrypted link server |
 | `phone` | Companion app |
 
@@ -214,3 +223,10 @@ Foyer was built with the help of [Claude Code](https://claude.com/claude-code). 
 ## License
 
 [MIT](LICENSE)
+
+### Screenshots
+
+The rows show sample content, not what these services offer. Names and logos belong to their owners; Foyer is not affiliated with them.
+
+- Films: [Blender Studio](https://studio.blender.org/films/) open movies "Big Buck Bunny", "Sintel", "Tears of Steel" ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), "Cosmos Laundromat", "Caminandes: Llamigos", "Spring", "Sprite Fright" ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), cropped. © Blender Foundation. Other posters and all paintings: public domain.
+- Space: NASA and partners (ESA, CSA, STScI). Wallpaper: Johannes Plenio (CC0).

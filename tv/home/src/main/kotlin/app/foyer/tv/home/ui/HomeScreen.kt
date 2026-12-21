@@ -94,6 +94,8 @@ fun HomeScreen(state: HomeState, onOpenSettings: () -> Unit, onLaunchFailed: (St
     // Both layouts follow the configured order (PO: a content row above the favorites must stay there).
     val shown = rows
     val latestRows by rememberUpdatedState(shown)
+    // The favorites row exists before its apps are loaded, so "has rows" is not enough to place the focus.
+    val ready by rememberUpdatedState(apps.isNotEmpty() && shown.any { it.items.isNotEmpty() })
     val gearModifier = Modifier
         .focusRequester(gearRequester)
         .focusProperties {
@@ -136,7 +138,7 @@ fun HomeScreen(state: HomeState, onOpenSettings: () -> Unit, onLaunchFailed: (St
 
     // Initial focus, and Back/Home: first tile of the first row.
     LaunchedEffect(state) {
-        snapshotFlow { state.resetRequests to latestRows.isNotEmpty() }
+        snapshotFlow { state.resetRequests to ready }
             .filter { it.second }
             .distinctUntilChanged()
             .collect {
@@ -144,7 +146,12 @@ fun HomeScreen(state: HomeState, onOpenSettings: () -> Unit, onLaunchFailed: (St
                 state.moving = null
                 state.movingRow = null
                 state.rowState(first.id).scrollToItem(0)
-                runCatching { state.rowRequester(first.id).requestFocus() }
+                // Right after loading, the tiles may take a few frames until they can take the focus.
+                for (attempt in 0 until 30) {
+                    runCatching { state.rowRequester(first.id).requestFocus() }
+                    withFrameNanos { }
+                    if (state.focusedRowId == first.id) break
+                }
                 // Focus pivots its row to the top; go fully up so an empty favorites hint stays visible.
                 withFrameNanos { }
                 // A titled first row (not favorites) is placed by its own focus request instead.

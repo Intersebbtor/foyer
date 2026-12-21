@@ -52,6 +52,7 @@ object MessageType {
     const val SYSTEM_INFO = "system.info"
     const val SYSTEM_INFO_OK = "system.info.ok"
     const val STREMIO_OPEN = "stremio.open"
+    const val LINK_OPEN = "link.open"
     const val CONTENT_FEEDS = "content.feeds"
     const val CONTENT_FEEDS_OK = "content.feeds.ok"
     const val EVENT_INPUT_FOCUS = "event.input.focus"
@@ -93,3 +94,4 @@ object MessageType {
 @Serializable data class InputFocusBody(val focus: InputFocus)
 @Serializable data class InstallStatusBody(val status: InstallStatus)
 @Serializable data class StremioOpenBody(val target: String)
+@Serializable data class LinkOpenBody(val url: String)

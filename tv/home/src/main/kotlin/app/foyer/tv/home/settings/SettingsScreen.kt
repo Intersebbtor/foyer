@@ -38,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -96,7 +99,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                     bottom = FoyerTokens.OverscanVertical,
                 ),
             ) {
-                Column(Modifier.width(260.dp).fillMaxHeight()) {
+                Column(Modifier.width(260.dp).fillMaxHeight().keepVerticalFocusInside()) {
                     Spacer(Modifier.height(18.dp))
                     Text(tr("Einstellungen", "Settings"), style = FoyerType.Title)
                     Spacer(Modifier.height(14.dp))
@@ -130,7 +133,9 @@ fun SettingsScreen(onClose: () -> Unit) {
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(FoyerTokens.DialogCorner))
                         .background(FoyerTokens.Surface.copy(alpha = 0.9f))
-                        .onFocusChanged { contentFocused = it.hasFocus },
+                        .onFocusChanged { contentFocused = it.hasFocus }
+                        // Left leads back to the open section, not to the menu entry that happens to be next to it.
+                        .keepVerticalFocusInside { navRequesters.getValue(section) },
                 ) {
                     AnimatedContent(
                         targetState = section,
@@ -164,6 +169,22 @@ fun SettingsScreen(onClose: () -> Unit) {
     }
     LaunchedEffect(Unit) { runCatching { navRequesters.getValue(section).requestFocus() } }
 }
+
+/**
+ * Up and Down stop at the first and last entry; only Left and Right change between menu and content.
+ * [left] picks where Left leads; null = the nearest entry.
+ */
+private fun Modifier.keepVerticalFocusInside(left: () -> FocusRequester? = { null }) = this
+    .focusProperties {
+        onExit = {
+            when (requestedFocusDirection) {
+                FocusDirection.Up, FocusDirection.Down -> cancelFocusChange()
+                FocusDirection.Left -> left()?.requestFocus()
+                else -> Unit
+            }
+        }
+    }
+    .focusGroup()
 
 @Composable
 private fun ColumnScope.SectionHeader(s: Section) {

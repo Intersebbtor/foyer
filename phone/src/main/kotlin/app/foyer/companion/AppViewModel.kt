@@ -46,14 +46,12 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -94,6 +92,9 @@ data class Transfer(
 data class FocusEvent(val seq: Int, val focus: InputFocus)
 
 enum class Tab { Remote, Files, Launcher, Devices }
+
+/** How long a shared link waits for the connection to the TV. */
+private const val SHARE_WAIT_MS = 12_000L
 
 class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     private val store = CompanionStore(ctx)
@@ -204,21 +205,21 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     val activeSession: StateFlow<TvSession?> = _activeSession.asStateFlow()
     private var connectJob: Job? = null
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 16)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
-    private fun say(text: String) { _messages.tryEmit(text) }
+    // A channel keeps messages that arrive before the screen is there (app started by "Share").
+    private val _messages = kotlinx.coroutines.channels.Channel<String>(16)
+    val messages: Flow<String> = _messages.receiveAsFlow()
+    private fun say(text: String) { _messages.trySend(text) }
     fun toast(text: String) = say(text)
 
-    /** "Share -> Foyer" with plain text: IMDb/Stremio links open in Stremio on the TV. */
+    /** "Share -> Foyer" with text: a link opens in the matching app on the TV. */
     fun onSharedText(text: String?) {
         viewModelScope.launch {
-            val s = session ?: return@launch say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
-            when (val result = app.foyer.companion.stremio.StremioShareHandler.handle(s, text)) {
-                is app.foyer.companion.stremio.StremioShareHandler.Result.Opened -> say(tr("Läuft in Stremio auf dem Fernseher.", "Playing in Stremio on the TV."))
-                is app.foyer.companion.stremio.StremioShareHandler.Result.Failed -> say(result.message)
-                app.foyer.companion.stremio.StremioShareHandler.Result.NotStremio ->
-                    say(tr("Geteilt werden können Dateien sowie IMDb- und Stremio-Links.", "You can share files and IMDb or Stremio links."))
-            }
+            val target = app.foyer.companion.share.SharedTarget.of(text)
+                ?: return@launch say(tr("Teilen kannst du Dateien und Links.", "You can share files and links."))
+            // Sharing often starts the app, so the connection to the TV may still be on its way.
+            val s = session ?: kotlinx.coroutines.withTimeoutOrNull(SHARE_WAIT_MS) { activeSession.first { it != null } }
+                ?: return@launch say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
+            say(app.foyer.companion.share.openOnTv(s, target))
         }
     }
 

@@ -61,6 +61,9 @@ interface TvSession : AutoCloseable {
 
     /** stremio:// link, IMDb id/URL or web.stremio.com link; opens in Stremio on the TV. */
     suspend fun stremioOpen(target: String): Unit = throw LinkException(ErrorCode.unsupported, "stremio")
+
+    /** Opens a web link in the app on the TV that handles it (YouTube, Spotify, ...). */
+    suspend fun openLink(url: String): Unit = throw LinkException(ErrorCode.unsupported, "link")
 }
 
 sealed interface TvEvent {

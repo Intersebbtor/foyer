@@ -17,6 +17,12 @@
         <intent>
             <action android:name="app.foyer.tv.action.REQUEST_TV_LISTINGS" />
         </intent>
+        <!-- Apps and browsers that take shared web links. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application>

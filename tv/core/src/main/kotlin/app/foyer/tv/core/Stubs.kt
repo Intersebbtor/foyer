@@ -82,6 +82,10 @@ internal object Stubs {
         override suspend fun unpair(fingerprint: String) {}
     }
 
+    object Links : LinkOpener {
+        override fun open(url: String) = false
+    }
+
     object Stremio : StremioService {
         override fun openTarget(target: String) = false
     }

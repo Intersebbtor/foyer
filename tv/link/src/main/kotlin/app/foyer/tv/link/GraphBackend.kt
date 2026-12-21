@@ -21,6 +21,7 @@ import app.foyer.protocol.ContentFeedsBody
 import app.foyer.protocol.ErrorBody
 import app.foyer.protocol.ErrorCode
 import app.foyer.protocol.MessageType
+import app.foyer.protocol.LinkOpenBody
 import app.foyer.protocol.StremioOpenBody
 import app.foyer.protocol.server.ExtensionResponse
 import app.foyer.protocol.server.FileSink
@@ -150,6 +151,11 @@ internal class GraphBackend(private val context: Context, private val graph: Foy
             MessageType.CONTENT_FEEDS_OK,
             extensionJson.encodeToJsonElement(ContentFeedsBody.serializer(), ContentFeedsBody(AppFeeds.current(graph))),
         )
+        MessageType.LINK_OPEN -> {
+            val request = extensionJson.decodeFromJsonElement(LinkOpenBody.serializer(), body)
+            if (graph.links.open(request.url)) ExtensionResponse(MessageType.OK)
+            else extensionError(ErrorCode.not_found, tr("Keine App auf dem Fernseher öffnet diesen Link.", "No app on the TV opens this link."))
+        }
         MessageType.STREMIO_OPEN -> {
             val request = extensionJson.decodeFromJsonElement(StremioOpenBody.serializer(), body)
             if (graph.stremio.openTarget(request.target)) ExtensionResponse(MessageType.OK)

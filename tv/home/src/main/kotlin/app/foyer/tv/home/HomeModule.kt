@@ -69,6 +69,7 @@ object HomeModule {
         }
         catalog = PackageAppCatalog(context, store)
         graph.appCatalog = catalog
+        graph.links = app.foyer.tv.home.data.WebLinkOpener(graph.appContext)
         if (!prefs.starterLayoutDone) {
             scope.launch {
                 val apps = catalog.apps.first { it.isNotEmpty() }

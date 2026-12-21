@@ -20,6 +20,7 @@ object FoyerGraph {
     var contentRows: ContentRowsSource = Stubs.Content
     var link: LinkService = Stubs.Link
     var stremio: StremioService = Stubs.Stremio
+    var links: LinkOpener = Stubs.Links
 
     fun init(context: Context) {
         appContext = context.applicationContext

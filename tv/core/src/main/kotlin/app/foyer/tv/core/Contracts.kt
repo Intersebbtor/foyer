@@ -162,6 +162,12 @@ interface LinkService {
 
 data class PairedDevice(val name: String, val fingerprint: String, val pairedAtEpochMs: Long)
 
+/** Opens web links shared from the phone in the TV app that handles them. */
+interface LinkOpener {
+    /** Returns false if [url] is no web link or no app on the TV takes it. */
+    fun open(url: String): Boolean
+}
+
 /** Opens titles shared from the phone in the Stremio app. Stremio's lists come in like those of any other app. */
 interface StremioService {
     /**

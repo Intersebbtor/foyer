@@ -35,6 +35,7 @@ import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.ReceivedFile
 import app.foyer.protocol.model.RemoteKey
 import app.foyer.protocol.model.SystemInfo
+import app.foyer.protocol.LinkOpenBody
 import app.foyer.protocol.StremioOpenBody
 import app.foyer.protocol.model.AppInfo
 import kotlinx.coroutines.CompletableDeferred
@@ -218,6 +219,9 @@ class FoyerTvSession internal constructor(
 
     override suspend fun stremioOpen(target: String) =
         call(MessageType.STREMIO_OPEN, json(StremioOpenBody.serializer(), StremioOpenBody(target)))
+
+    override suspend fun openLink(url: String) =
+        call(MessageType.LINK_OPEN, json(LinkOpenBody.serializer(), LinkOpenBody(url)))
 
     /** Round trip to check the link. */
     suspend fun ping() = call(MessageType.PING)

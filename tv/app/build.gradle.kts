@@ -13,8 +13,8 @@ android {
         applicationId = "app.foyer.tv"
         minSdk = 30
         targetSdk = 36
-        versionCode = 130
-        versionName = "1.3.0"
+        versionCode = 131
+        versionName = "1.3.1"
     }
     signingConfigs {
         // Release key from keystore.properties (not in git). Without it, or with -PfoyerSigning=debug, the debug key signs.

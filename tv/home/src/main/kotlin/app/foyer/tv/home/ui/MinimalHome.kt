@@ -36,6 +36,15 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,6 +113,8 @@ fun MinimalHome(
     onOpenSettings: () -> Unit,
     onLaunchFailed: (String) -> Unit,
 ) {
+    var headerBounds by remember { mutableStateOf(Rect.Zero) }
+    var headerCovered by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Keep the photo clear: only a fraction of the configured dim.
         Wallpaper(config.wallpaper.copy(dim = config.wallpaper.dim * 0.4f))
@@ -112,12 +123,14 @@ fun MinimalHome(
                 Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f))),
             ),
         )
-        MinimalRows(rows, state, pillSize(config.tileSize), maxHeight.value, onLaunchFailed)
+        MinimalRows(rows, state, pillSize(config.tileSize), maxHeight.value, { headerBounds }, { headerCovered = it }, onLaunchFailed)
         MinimalHeader(
             showClock = config.showClock,
             connectedName = connectedName,
             gearModifier = gearModifier,
             onSettings = onOpenSettings,
+            covered = headerCovered,
+            onBounds = { headerBounds = it },
             modifier = Modifier.align(Alignment.TopEnd),
         )
     }
@@ -130,6 +143,9 @@ private fun MinimalRows(
     state: HomeState,
     base: DpSize,
     screenHeightDp: Float,
+    headerBounds: () -> Rect,
+    /** True while a tile lies under gear and clock. */
+    onHeaderCovered: (Boolean) -> Unit,
     onLaunchFailed: (String) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -156,8 +172,7 @@ private fun MinimalRows(
                 var top = 0
                 latestRows.forEachIndexed { i, row ->
                     val h = rowHeights[row.id] ?: return raw
-                    val showsTitle = i > 0 || row.kind != RowKind.FAVORITES || state.movingRow?.configRowId == row.configRowId
-                    val pos = (top + if (showsTitle) titlePx else 0).toFloat()
+                    val pos = (top + if (showsTitle(i, row, state)) titlePx else 0).toFloat()
                     if (best.isNaN() || kotlin.math.abs(pos - wanted) < kotlin.math.abs(best - wanted)) best = pos
                     top += h
                 }
@@ -185,6 +200,24 @@ private fun MinimalRows(
     }
     // At scroll 0 the first row (favorites, no title) sits on the anchor.
     val topPad = anchorDp.dp - rowHeight / 2
+    LaunchedEffect(density, topPad, base) {
+        val topPadPx = with(density) { topPad.toPx() }
+        val tilePx = with(density) { base.height.toPx() }
+        val insetPx = with(density) { ((rowHeight - base.height) / 2).toPx() }
+        val gapPx = with(density) { 8.dp.toPx() }
+        snapshotFlow {
+            val header = headerBounds()
+            var top = topPadPx - state.verticalScroll.value
+            latestRows.withIndex().any { (i, row) ->
+                val tileTop = top + (if (showsTitle(i, row, state)) titlePx else 0) + insetPx
+                top += rowHeights[row.id] ?: 0
+                if (row.items.isEmpty() || tileTop > header.bottom + gapPx || tileTop + tilePx < header.top - gapPx) return@any false
+                val info = state.rowState(row.id).layoutInfo
+                val last = info.visibleItemsInfo.lastOrNull() ?: return@any false
+                last.offset + last.size - info.viewportStartOffset > header.left - gapPx
+            }
+        }.collect { onHeaderCovered(it) }
+    }
     CompositionLocalProvider(LocalBringIntoViewSpec provides verticalSpec) {
         Column(
             Modifier
@@ -208,7 +241,7 @@ private fun MinimalRows(
                             modifier = Modifier.onSizeChanged { rowHeights[row.id] = it.height }.rowMoveKeys(row, state, shown, index),
                             row = row,
                             // In move mode the first row shows its title too, so the hint is visible.
-                            showTitle = index > 0 || row.kind != RowKind.FAVORITES || state.movingRow?.configRowId == row.configRowId,
+                            showTitle = showsTitle(index, row, state),
                             state = state,
                             base = base,
                             rowHeight = rowHeight,
@@ -220,6 +253,9 @@ private fun MinimalRows(
         }
     }
 }
+
+private fun showsTitle(index: Int, row: HomeRow, state: HomeState) =
+    index > 0 || row.kind != RowKind.FAVORITES || state.movingRow?.configRowId == row.configRowId
 
 /** Spring rate of the row glide: stiffness 2500, critically damped (no overshoot). */
 private const val ROW_GLIDE_OMEGA = 50f
@@ -533,24 +569,29 @@ private fun Modifier.drawWithRestDim(focus: FocusState, moving: Boolean) = drawW
 
 private val ClockFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN)
 
-/** Tiny, semi-transparent header in the top-right corner: status, gear, clock. */
+/** Tiny, semi-transparent header in the top-right corner: status, gear, clock. Makes way while tiles pass under it. */
 @Composable
 private fun MinimalHeader(
     showClock: Boolean,
     connectedName: String?,
     gearModifier: Modifier,
     onSettings: () -> Unit,
+    covered: Boolean,
+    onBounds: (Rect) -> Unit,
     modifier: Modifier,
 ) {
+    val focus = rememberFocusState()
+    val visibility by animateFloatAsState(if (covered && !focus.focused) 0f else 1f, tween(FoyerTokens.FOCUS_ANIM_MS), label = "header")
     Row(
-        modifier.padding(top = FoyerTokens.OverscanVertical, end = FoyerTokens.OverscanHorizontal),
+        modifier.padding(top = FoyerTokens.OverscanVertical, end = FoyerTokens.OverscanHorizontal)
+            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
+            .graphicsLayer { alpha = visibility },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (connectedName != null) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF7BD389)))
         }
-        val focus = rememberFocusState()
         val accent = LocalAccent.current
         Box(
             gearModifier

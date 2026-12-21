@@ -51,7 +51,7 @@ It is built for the NVIDIA SHIELD TV and should run on any Android TV 11+ device
 - **Remote control**: D-pad, touchpad, keyboard input, Home, Back and Play.
 - **Arrange the launcher** with drag and drop, pick the wallpaper, change the look.
 - **Send files** to the TV, including APKs to install.
-- **Share to TV**: share an IMDb or Stremio link from any phone app and it opens on the TV.
+- **Share to TV**: share a link from any phone app, for example a YouTube video, and it opens in the matching app on the TV. IMDb links open in Stremio.
 - **Update the TV from the phone**: the companion carries the matching TV app. When it connects to a TV with an older Foyer, it sends the update over your home network by itself. On the TV you choose "Update now" or "Later".
 
 <p align="center">
@@ -206,7 +206,7 @@ Release builds are signed with the key from `keystore.properties` (not in the re
 | `tv:home` | Home screen, settings, wallpapers |
 | `tv:system` | Accessibility service: Home button, remapped buttons, remote input |
 | `tv:channels` | Rows from other apps (preview channels, "continue watching") |
-| `tv:stremio` | Opens links shared from the phone in Stremio |
+| `tv:stremio` | Opens IMDb and Stremio links shared from the phone in Stremio |
 | `tv:link` | Pairing and the encrypted link server |
 | `phone` | Companion app |
 

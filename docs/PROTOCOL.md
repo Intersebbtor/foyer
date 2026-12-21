@@ -91,6 +91,7 @@ Kotlin types: `app.foyer.protocol.Messages.kt` (kotlinx-serialization, class dis
 | `content.feeds` | P→T | – (since 1.1) | `content.feeds.ok`: `AppFeed[]` (`packageName, key, appLabel, title, count`) |
 | `system.info` | P→T | – | `system.info.ok`: `model, androidVersion, freeBytes, accessibilityEnabled, canInstallApks` |
 | `stremio.open` | P→T | `target` (stremio:// link, IMDb id/URL, web.stremio.com link) | `ok` / `error not_found` |
+| `link.open` | P→T | `url` (http/https, max. 2048 chars; since 1.3.1) | `ok` / `error not_found` (no app on the TV handles it) |
 | `event.input.focus` | T→P | `editable, text, hint, inputType` | – |
 | `event.config.changed` | T→P | `revision` | – |
 | `event.install.status` | T→P | `name, status ("pending"/"success"/"failure"), message` | – |

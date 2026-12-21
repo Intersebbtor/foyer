@@ -34,7 +34,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import app.foyer.tv.core.FoyerTokens
+import app.foyer.tv.home.weather.Weather
+import app.foyer.tv.home.weather.WeatherParser
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -56,6 +61,17 @@ fun rememberNow(): Long {
         }
     }
     return now
+}
+
+/** "☁️ 4°" from the latest reading; nothing while there is none (off, no place, offline). */
+@Composable
+fun WeatherLabel(style: androidx.compose.ui.text.TextStyle, symbolSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+    val reading by Weather.current.collectAsState()
+    val w = reading ?: return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(WeatherParser.symbol(w.code, w.isDay), style = style.copy(fontSize = symbolSize))
+        Text("${w.temperature}°", style = style)
+    }
 }
 
 @Composable
@@ -82,7 +98,9 @@ fun Header(
                 Spacer(Modifier.width(14.dp))
                 Text(DateFormat.format(time), style = FoyerType.BodyMuted, modifier = Modifier.padding(bottom = 5.dp))
             }
+            Spacer(Modifier.width(22.dp))
         }
+        WeatherLabel(FoyerType.Label.copy(fontSize = 22.sp, fontWeight = FontWeight.Light), symbolSize = 20.sp)
         Spacer(Modifier.weight(1f))
         if (connectedName != null) {
             ConnectedBadge(connectedName)

@@ -33,6 +33,8 @@ data class LauncherConfig(
     val keyBindings: List<KeyBinding> = emptyList(),
     /** TV UI language. The phone app has its own setting. */
     val language: app.foyer.protocol.AppLanguage = app.foyer.protocol.AppLanguage.SYSTEM,
+    /** Current weather next to the clock, from Open-Meteo. Off by default: it goes online. */
+    val weather: WeatherConfig = WeatherConfig(),
 ) {
     /** Foyer 1.0 had a special row for Stremio; now it is a feed row like for any other app, or gone without Stremio. */
     fun migrated(stremioInstalled: Boolean = true): LauncherConfig {
@@ -152,6 +154,20 @@ object RedditSource {
     }
 
     fun normalizeClientId(input: String): String? = input.trim().takeIf(::isValidClientId)
+}
+
+/** Weather in the header. Shown only while [enabled] and a place is picked. */
+@Serializable
+data class WeatherConfig(
+    val enabled: Boolean = false,
+    /** Display name of the picked place, e.g. "Berlin, Germany". */
+    val place: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val fahrenheit: Boolean = false,
+) {
+    val hasPlace: Boolean get() = latitude != null && longitude != null &&
+        latitude in -90.0..90.0 && longitude in -180.0..180.0
 }
 
 @Serializable

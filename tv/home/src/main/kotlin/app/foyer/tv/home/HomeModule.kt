@@ -10,6 +10,8 @@ import app.foyer.tv.home.wallpaper.CommonsSettings
 import app.foyer.tv.home.wallpaper.CommonsWallpaper
 import app.foyer.tv.home.wallpaper.RedditSettings
 import app.foyer.tv.home.wallpaper.RedditWallpaper
+import app.foyer.tv.home.weather.Weather
+import app.foyer.tv.home.weather.WeatherSettings
 import java.io.File
 import app.foyer.protocol.model.LauncherConfig
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +68,10 @@ object HomeModule {
                     else -> null
                 }
             }.distinctUntilChanged().collect { CommonsWallpaper.configure(it) }
+        }
+        // Weather: network only while switched on and a place is picked.
+        scope.launch {
+            store.config.map { WeatherSettings.from(it) }.distinctUntilChanged().collect { Weather.configure(it) }
         }
         catalog = PackageAppCatalog(context, store)
         graph.appCatalog = catalog

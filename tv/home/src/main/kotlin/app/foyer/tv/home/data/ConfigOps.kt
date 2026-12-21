@@ -2,7 +2,9 @@ package app.foyer.tv.home.data
 
 import app.foyer.protocol.tr
 
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.model.LauncherConfig
+import app.foyer.protocol.model.isFeedRow
 import app.foyer.protocol.model.RowConfig
 import app.foyer.protocol.model.RowKind
 import java.util.UUID
@@ -93,11 +95,11 @@ object ConfigOps {
     )
 
     /**
-     * First-run layout (v2): favorites first, then Stremio and "Alle Apps", content rows last.
+     * First-run layout (v2): favorites first, then "Alle Apps", content rows last.
      * Empty favorites get up to 6 known apps that are installed, else the first 6 apps.
      */
     fun applyStarterLayout(c: LauncherConfig, installed: List<String>): LauncherConfig {
-        val order = listOf(RowKind.FAVORITES, RowKind.STREMIO, RowKind.ALL_APPS)
+        val order = listOf(RowKind.FAVORITES, RowKind.ALL_APPS)
         val front = order.flatMap { kind -> c.rows.filter { it.kind == kind } }
         val rows = front + c.rows.filter { it !in front }
         var out = c.copy(rows = rows)
@@ -145,9 +147,17 @@ object ConfigOps {
     fun setRowVisible(c: LauncherConfig, rowId: String, visible: Boolean): LauncherConfig =
         c.mapRow(rowId) { it.copy(visible = visible) }
 
-    /** Only categories can be deleted; their apps fall back to "all apps". */
+    /** Gives one feed of one app its own row, in front of "all apps". Shows it again if it exists already. */
+    fun addFeedRow(c: LauncherConfig, feed: AppFeed): LauncherConfig {
+        if (c.rows.any { it.id == feed.rowId }) return setRowVisible(c, feed.rowId, true)
+        val row = RowConfig(id = feed.rowId, title = feed.rowTitle.take(40), kind = RowKind.CONTENT)
+        val allIndex = c.rows.indexOfFirst { it.kind == RowKind.ALL_APPS }
+        return c.copy(rows = c.rows.toMutableList().apply { if (allIndex >= 0) add(allIndex, row) else add(row) })
+    }
+
+    /** Categories (their apps fall back to "all apps") and feed rows can be deleted. */
     fun deleteRow(c: LauncherConfig, rowId: String): LauncherConfig =
-        c.copy(rows = c.rows.filterNot { it.id == rowId && it.kind == RowKind.CATEGORY })
+        c.copy(rows = c.rows.filterNot { it.id == rowId && (it.kind == RowKind.CATEGORY || it.isFeedRow) })
 
     fun setContentShown(c: LauncherConfig, pkg: String, shown: Boolean): LauncherConfig =
         c.copy(contentRows = c.contentRows.copy(perApp = c.contentRows.perApp + (pkg to shown)))

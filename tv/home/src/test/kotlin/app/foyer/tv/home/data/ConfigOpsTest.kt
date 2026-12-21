@@ -1,6 +1,9 @@
 package app.foyer.tv.home.data
 
 import app.foyer.protocol.model.AppInfo
+import app.foyer.protocol.model.AppFeed
+import app.foyer.protocol.model.RowConfig
+import app.foyer.tv.core.AppFeeds
 import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.RowKind
 import app.foyer.tv.core.ContentItem
@@ -50,12 +53,12 @@ class ConfigOpsTest {
 
     @Test
     fun rowsHideAndOrder() {
-        var c = ConfigOps.moveRow(LauncherConfig(), "all", -2)
+        var c = ConfigOps.moveRow(LauncherConfig(), "all", -1)
         assertEquals("all", c.rows.first().id)
         c = ConfigOps.setRowVisible(c, "all", false)
         assertFalse(c.rows.first().visible)
         c = ConfigOps.deleteRow(c, "all")
-        assertEquals(4, c.rows.size, "only categories can be deleted")
+        assertEquals(3, c.rows.size, "built-in rows cannot be deleted")
     }
 
     @Test
@@ -76,23 +79,65 @@ class ConfigOpsTest {
         assertEquals(listOf("favorites", "all"), noContent.map { it.id })
     }
 
-    @Test
-    fun stremioRowFallsBackToStremioChannel() {
-        val c = LauncherConfig()
-        val item = { id: String -> ContentItem(id, "com.stremio.one", "T", null, null, 0.7f, null, null) }
-        val content = listOf(
-            ContentRow("s1", "com.stremio.one", "Weiterschauen", listOf(item("a"))),
-            ContentRow("s2", "com.stremio.one", "Bibliothek - Filme", listOf(item("b"))),
-        )
-        val rows = buildHomeRows(c, emptyList(), content, contentAvailable = true, stremioPackage = "com.stremio.one")
-        val stremio = rows.first { it.kind == RowKind.STREMIO }
-        assertEquals(listOf("a"), stremio.items.map { (it as ContentEntry).item.id })
-        assertFalse(rows.any { it.id == "content:s1" }, "channel is not shown twice")
-        assertTrue(rows.any { it.id == "content:s2" })
+    private fun item(id: String, pkg: String, link: String? = null) = ContentItem(id, pkg, "T", null, null, 0.7f, null, link)
+    private fun ids(row: HomeRow) = row.items.map { (it as ContentEntry).item.id }
 
-        // Watch Next or account items win; the channel stays a normal content row.
-        val own = buildHomeRows(c, emptyList(), content, true, listOf(item("x")), "com.stremio.one")
-        assertEquals(listOf("x"), own.first { it.kind == RowKind.STREMIO }.items.map { (it as ContentEntry).item.id })
-        assertTrue(own.any { it.id == "content:s1" })
+    /** Any app can get a row of its own, for any of its lists, and the titles then show only there. */
+    @Test
+    fun everyAppCanHaveItsOwnRow() {
+        val published = listOf(
+            ContentRow("ch:1", "video.a", "Continue Watching", listOf(item("a1", "video.a"))),
+            ContentRow("ch:2", "video.a", "My list", listOf(item("a2", "video.a"))),
+            ContentRow("ch:3", "music.b", "Music", listOf(item("b1", "music.b"))),
+            ContentRow("wn:video.c", "video.c", "Weiterschauen", listOf(item("c1", "video.c"))),
+        )
+        val shared = listOf(ContentRow("watch_next", "", "Weiterschauen", listOf(item("c1", "video.c"), item("d1", "video.d")))) + published.take(3)
+        val feeds = AppFeeds.of(published).map { AppFeed(it.packageName, it.key, it.packageName, it.title, it.items.size) }
+        assertEquals(4, feeds.size)
+        var c = ConfigOps.setContentShown(LauncherConfig(), "music.b", false) // off in the shared rows only
+        c = feeds.filter { it.key != "My list" }.fold(c, ConfigOps::addFeedRow)
+        val rows = buildHomeRows(c, emptyList(), shared, true, published).filter { it.kind == RowKind.CONTENT }
+        assertEquals(listOf("a1"), ids(rows.first { it.id == AppFeed.rowId("video.a", AppFeed.CONTINUE) }))
+        assertEquals(listOf("b1"), ids(rows.first { it.id == AppFeed.rowId("music.b", "Music") }))
+        assertEquals(listOf("c1"), ids(rows.first { it.id == AppFeed.rowId("video.c", AppFeed.CONTINUE) }))
+        assertEquals(listOf("content:watch_next", "content:ch:2"), rows.map { it.id }.filter { it.startsWith("content:") })
+        assertEquals(listOf("d1"), ids(rows.first { it.id == "content:watch_next" }))
+        assertEquals(rows.size, rows.map { it.id }.toSet().size)
+
+        val off = buildHomeRows(c.copy(contentRows = c.contentRows.copy(enabled = false)), emptyList(), shared, true, published)
+        assertTrue(off.none { it.kind == RowKind.CONTENT })
+        assertTrue(ConfigOps.deleteRow(c, AppFeed.rowId("music.b", "Music")).rows.none { it.id == AppFeed.rowId("music.b", "Music") })
+    }
+
+    @Test
+    fun renamedSingleChannelIsStillFound() {
+        val feeds = AppFeeds.of(listOf(ContentRow("ch:3", "music.b", "Musik", listOf(item("b1", "music.b")))))
+        assertEquals("Musik", AppFeeds.find(feeds, "music.b", "Music")?.key)
+        assertEquals(null, AppFeeds.find(feeds, "music.b", AppFeed.CONTINUE))
+    }
+
+    @Test
+    fun oldStremioRowBecomesNormalFeedRow() {
+        val s = "com.stremio.one"
+        val old = LauncherConfig(rows = listOf(RowConfig("stremio", "Mein Stremio", RowKind.STREMIO)) + LauncherConfig.defaultRows())
+        val c = old.migrated()
+        assertEquals(c, c.migrated())
+        assertEquals(LauncherConfig.defaultRows(), old.migrated(stremioInstalled = false).rows)
+        assertEquals("Mein Stremio", c.rows.first().title)
+        val published = listOf(
+            ContentRow("s1", s, "Weiterschauen", listOf(item("a", s, "stremio:///detail/movie/tt1234567"))),
+            ContentRow("s2", s, "Bibliothek - Filme", listOf(item("b", s))),
+        )
+        val local = buildHomeRows(c, emptyList(), published, true, own = mapOf(s to emptyList()))
+        assertEquals(listOf("a"), ids(local.first()))
+        assertTrue((local.first().items.first() as ContentEntry).item.backdropUri!!.contains("tt1234567"))
+        assertFalse(local.any { it.id == "content:s1" }, "not shown twice")
+        assertTrue(local.any { it.id == "content:s2" })
+        // Titles from the linked account win, also without the permission to read other apps.
+        assertEquals(listOf("x"), ids(buildHomeRows(c, emptyList(), published, true, own = mapOf(s to listOf(item("x", s)))).first()))
+        assertEquals(listOf("x"), ids(buildHomeRows(c, emptyList(), published, false, own = mapOf(s to listOf(item("x", s)))).first()))
+        // Without a row of its own the account list joins the shared rows, once.
+        val shared = buildHomeRows(LauncherConfig(), emptyList(), published, true, own = mapOf(s to listOf(item("x", s))))
+        assertEquals(listOf("content:own:$s", "content:s2"), shared.map { it.id }.filter { it.startsWith("content:") })
     }
 }

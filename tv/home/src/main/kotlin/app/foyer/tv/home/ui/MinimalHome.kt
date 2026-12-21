@@ -385,7 +385,7 @@ private fun PillRow(
                         PillTile(
                             base = size,
                             moving = false,
-                            onClick = { openContent(row, item.item) },
+                            onClick = { openContent(item.item) },
                             onLongClick = { state.menu = MenuTarget.Content(item.item, row) },
                             onFocus = onFocus,
                             modifier = Modifier.animateItem(),

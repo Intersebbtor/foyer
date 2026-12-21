@@ -114,6 +114,13 @@ interface ContentRowsSource {
     val availability: StateFlow<ContentAvailability>
     val rows: StateFlow<List<ContentRow>>
 
+    /**
+     * Everything the apps publish, one entry per channel plus one "watch next" list per app
+     * (id [WATCH_NEXT_APP_PREFIX] + package). Independent of the per-app switches: a row the user
+     * created for one app stays filled when that app is off in the shared rows.
+     */
+    val feeds: StateFlow<List<ContentRow>> get() = rows
+
     fun refresh()
     fun open(item: ContentItem): Boolean
 }

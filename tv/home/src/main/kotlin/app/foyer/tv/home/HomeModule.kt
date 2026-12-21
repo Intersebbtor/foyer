@@ -33,11 +33,16 @@ object HomeModule {
     internal lateinit var prefs: HomePrefs
         private set
 
+    /** The phone's setup wizard already did what the onboarding asks for. */
+    fun skipOnboarding() { prefs.onboardingDone = true }
+
     fun install(graph: FoyerGraph) {
         val context = graph.appContext
         ImageLoader.init(context)
         prefs = HomePrefs(context)
-        val store = FileLauncherConfigStore(File(context.filesDir, "launcher-config.json"))
+        val store = FileLauncherConfigStore(File(context.filesDir, "launcher-config.json")) {
+            context.packageManager.getLeanbackLaunchIntentForPackage("com.stremio.one") != null
+        }
         val posterCache = File(context.cacheDir, "posters")
         ImageLoader.registerPosterFetcher("https", HttpsPosterFetcher(posterCache) { store.config.value.onlinePosters })
         graph.configStore = store

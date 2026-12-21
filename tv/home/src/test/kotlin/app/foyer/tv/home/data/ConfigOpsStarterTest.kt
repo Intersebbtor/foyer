@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 class ConfigOpsStarterTest {
     private val oldOrder = LauncherConfig(
         rows = listOf(
-            RowConfig("stremio", "Stremio", RowKind.STREMIO),
+            RowConfig("cat", "Eigene", RowKind.CATEGORY),
             RowConfig("favorites", "Favoriten", RowKind.FAVORITES),
             RowConfig("content", "Weiterschauen", RowKind.CONTENT),
             RowConfig("all", "Alle Apps", RowKind.ALL_APPS),
@@ -19,7 +19,7 @@ class ConfigOpsStarterTest {
     @Test
     fun movesAllAppsUpAndSeedsKnownAppsFirst() {
         val out = ConfigOps.applyStarterLayout(oldOrder, listOf("a.one", "com.google.android.youtube.tv", "com.stremio.one", "b.two"))
-        assertEquals(listOf("favorites", "stremio", "all", "content"), out.rows.map { it.id })
+        assertEquals(listOf("favorites", "all", "cat", "content"), out.rows.map { it.id })
         assertEquals(
             listOf("com.stremio.one", "com.google.android.youtube.tv", "a.one", "b.two"),
             out.rows.first { it.kind == RowKind.FAVORITES }.packages,

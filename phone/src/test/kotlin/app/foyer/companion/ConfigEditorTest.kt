@@ -201,4 +201,15 @@ class ConfigEditorTest {
         assertNull(PairingLink.parse("foyer://pair?v=1&h=1.1.1.1&p=1&fp=a"))
         assertNull(PairingLink.parse("foyer://pair"))
     }
+
+    @Test
+    fun feedRowsCanBeAddedOnceAndDeleted() {
+        val feed = app.foyer.protocol.model.AppFeed("video.a", "My list", "Video A", "My list", 3)
+        val c = ConfigEditor.addFeedRow(LauncherConfig(), feed)
+        val row = c.rows.first { it.id == feed.rowId }
+        assertEquals("Video A · My list", row.title)
+        assertEquals("video.a" to "My list", app.foyer.protocol.model.AppFeed.parse(row.id))
+        assertEquals(c, ConfigEditor.addFeedRow(c, feed))
+        assertEquals(LauncherConfig(), ConfigEditor.deleteRow(c, feed.rowId))
+    }
 }

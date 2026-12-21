@@ -54,12 +54,12 @@ fun StremioSettingsSection(session: TvSession, modifier: Modifier = Modifier) {
 
     LaunchedEffect(session) { run { session.stremioStatus() } }
 
+    if (info?.installed != true) return // optional integration: nothing to set without the app
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Stremio", style = MaterialTheme.typography.titleMedium)
         val i = info
         when {
             i == null -> Text(if (busy) tr("Lade Status …", "Loading status …") else tr("Status unbekannt.", "Status unknown."))
-            !i.installed -> Text(tr("Stremio ist auf dem Fernseher nicht installiert.", "Stremio is not installed on the TV."))
             i.accountLinked -> {
                 Text(tr("Konto verknüpft", "Account linked") + (i.accountEmail?.let { ": $it" } ?: "") + ".")
                 OutlinedButton(onClick = { scope.launch { run { session.stremioLogout() } } }, enabled = !busy) {
@@ -69,7 +69,7 @@ fun StremioSettingsSection(session: TvSession, modifier: Modifier = Modifier) {
             else -> {
                 Text(tr("Ohne Konto zeigt Foyer nur den lokalen Verlauf der Stremio-App.", "Without an account, Foyer only shows the Stremio app's local history."))
                 OutlinedTextField(
-                    value = email, onValueChange = { email = it }, label = { Text("E-Mail") },
+                    value = email, onValueChange = { email = it }, label = { Text(tr("E-Mail", "Email")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 )

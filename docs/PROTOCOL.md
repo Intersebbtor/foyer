@@ -30,6 +30,15 @@ foyer://pair?v=1&n=<tv name, urlencoded>&h=<ip>&p=<port>&fp=<tv fingerprint>&s=<
   `proof = HMAC-SHA256(key = s, msg = "foyer-pair-v1|" + tvFp + "|" + phoneFp)` (base64url).
 - TV verifies with the fingerprints it saw in the handshake, stores `phoneFp` + name, answers `pair.result`.
 
+- A phone the TV already knows may pair again under the same rules; its entry is replaced.
+
+### 2.1.1 Setup over adb
+
+The companion can install Foyer over the TV's network debugging port and then pair without a camera. It sends the broadcast
+`app.foyer.tv.setup.PAIR` with extra `phone` = `phoneFp` to `app.foyer.tv/.SetupReceiver` (requires `android.permission.DUMP`:
+the adb shell holds it, installed apps do not). The TV opens a pairing window that accepts only that fingerprint and returns the
+link from 2.1 as result data. From there on it is the normal QR pairing.
+
 ### 2.2 Code (fallback)
 
 - TV shows a 6-digit code. Phone finds TV via NSD or manual IP, connects **without** pinning (trust on first use, only for this connection).
@@ -77,7 +86,9 @@ Kotlin types: `app.foyer.protocol.Messages.kt` (kotlinx-serialization, class dis
 | binary chunks | P→T | `transferId` + data | – |
 | `file.done` | P→T | `transferId` | `file.stored`: `ReceivedFile` / `error checksum` |
 | `file.list` | P→T | – | `file.list.ok`: `ReceivedFile[]` |
-| `file.delete` / `file.install` / `file.open` | P→T | `name` | `ok` / `error` |
+| `file.delete` / `file.open` | P→T | `name` | `ok` / `error` |
+| `file.install` | P→T | `name, whenVisible` (optional, default `false`; `true` = the TV asks once Foyer is on screen) | `ok` / `error` (`denied` = permission missing on the TV, it opens the setting) |
+| `content.feeds` | P→T | – (since 1.1) | `content.feeds.ok`: `AppFeed[]` (`packageName, key, appLabel, title, count`) |
 | `system.info` | P→T | – | `system.info.ok`: `model, androidVersion, freeBytes, accessibilityEnabled, canInstallApks` |
 | `stremio.status` | P→T | – | `stremio.status.ok`: `StremioInfo` |
 | `stremio.login` | P→T | `email, password` (TV keeps only the auth key) | `stremio.status.ok` / `error denied` |
@@ -92,6 +103,10 @@ Error body: `{ "code": "unsupported"|"conflict"|"not_found"|"checksum"|"denied"|
 ## 5. Shared data model
 
 Defined in `app.foyer.protocol.model` (see code). `LauncherConfig` is the single source of truth on the TV; the phone always edits a copy and sends it back with the base `revision`.
+
+### Rows (`LauncherConfig.rows`)
+
+A `CONTENT` row with the id `feed:<package>/<key>` shows exactly one list of one app. `key` is `@continue` ("continue watching") or the title of the channel the app published. Any other `CONTENT` row shows the lists of all apps without a row of their own. The reference is part of the id so that older clients return it unchanged. `STREMIO` exists only in configs from Foyer 1.0; the TV converts it to a feed row.
 
 ### Wallpaper (`LauncherConfig.wallpaper`)
 

@@ -102,7 +102,8 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
 
     // ---- persisted state --------------------------------------------------------------------
     /** The TV app this companion carries, when it is newer than the TV's. */
-    data class TvUpdate(val from: String, val to: String, val running: Boolean = false)
+    data class TvUpdate(val from: String, val to: String, val running: Boolean = false, val sent: Boolean = false)
+    private val updatePrefs = ctx.getSharedPreferences("tv_update", android.content.Context.MODE_PRIVATE)
     private val _tvUpdate = MutableStateFlow<TvUpdate?>(null)
     val tvUpdate: StateFlow<TvUpdate?> = _tvUpdate.asStateFlow()
     private var bundled: Pair<java.io.File, String>? = null
@@ -121,11 +122,19 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
             _tvUpdate.value = if (b != null && app.foyer.protocol.Versions.isNewer(b.second, s.tvAppVersion)) {
                 TvUpdate(s.tvAppVersion.ifBlank { "?" }, b.second)
             } else null
+            if (_tvUpdate.value != null && autoUpdateDue(s.tv, b!!.second)) updateTv(auto = true)
         }
     }
 
-    /** Sends the bundled TV app to the TV and starts its installer there. Fully local. */
-    fun updateTv() {
+    /** At most once a day per TV and version, so a declined update does not come back on every connect. */
+    private fun autoUpdateDue(tv: PairedTv, version: String): Boolean =
+        System.currentTimeMillis() - updatePrefs.getLong("${tv.fingerprint}|$version", 0) > 24 * 60 * 60 * 1000L
+
+    /**
+     * Sends the bundled TV app to the TV and starts its installer there. Fully local.
+     * [auto]: started by connecting to an older TV; the TV then asks once Foyer is on screen.
+     */
+    fun updateTv(auto: Boolean = false) {
         val s = session ?: return say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
         val u = _tvUpdate.value ?: return
         if (u.running) return
@@ -138,17 +147,26 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
                     name = name, mime = "application/vnd.android.package-archive", size = file.length(),
                     target = FileTarget.INBOX, source = { file.inputStream() }, onProgress = {},
                 )
-                s.installFile(name)
-                _tvUpdate.value = null
-                say(tr("Update ist am Fernseher. Bitte dort „Installieren“ bestätigen.", "The update is on the TV. Please confirm \"Install\" there."))
+                s.installFile(name, whenVisible = auto)
+                updatePrefs.edit().putLong("${s.tv.fingerprint}|$version", System.currentTimeMillis()).apply()
+                _tvUpdate.value = u.copy(sent = true)
+                if (auto) say(tr("Foyer $version liegt am Fernseher bereit. Bestätige das Update dort, sobald Foyer zu sehen ist.", "Foyer $version is ready on the TV. Confirm the update there once Foyer is on screen."))
+                else say(tr("Update ist am Fernseher. Wähle dort „Aktualisieren“.", "The update is on the TV. Choose \"Update\" there."))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 _tvUpdate.value = u
-                say(describeError(e))
+                say(describeInstallError(e))
             }
         }
     }
+
+    /** "denied" for an install means a missing Android permission on the TV, not a lost pairing. */
+    private fun describeInstallError(e: Throwable): String =
+        if (e is LinkException && e.code == ErrorCode.denied) tr(
+            "Am Fernseher fehlt die Erlaubnis „Unbekannte Apps installieren“. Schalte dort „Foyer“ ein und geh zurück. Kommt dann keine Frage, versuche es nochmal.",
+            "The TV needs the permission \"Install unknown apps\". Switch on \"Foyer\" there and go back. If the TV does not ask then, try again.")
+        else describeError(e)
 
     private val _language = MutableStateFlow(saved.language).also { app.foyer.protocol.I18n.apply(it.value) }
     val language: StateFlow<app.foyer.protocol.AppLanguage> = _language.asStateFlow()
@@ -159,6 +177,16 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     val tvs: StateFlow<List<PairedTv>> = _tvs.asStateFlow()
     private val _activeFp = MutableStateFlow(saved.activeFingerprint)
     val activeFingerprint: StateFlow<String?> = _activeFp.asStateFlow()
+
+    // ---- setup wizard -----------------------------------------------------------------------
+    val wizard = app.foyer.companion.setup.SetupWizard(
+        context = ctx, scope = viewModelScope,
+        phoneFingerprint = { connector.fingerprint },
+        phoneName = { _deviceName.value },
+        bundledApk = ::bundledTvApk,
+        pair = { connector.pairWithQr(it, _deviceName.value) },
+        onPaired = ::adopt,
+    )
 
     // ---- navigation -------------------------------------------------------------------------
     private val _tab = MutableStateFlow(Tab.Remote)
@@ -216,7 +244,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
 
     init {
         val start = saved.tvs.firstOrNull { it.fingerprint == saved.activeFingerprint } ?: saved.tvs.firstOrNull()
-        if (start != null) connectTo(start) else _tab.value = Tab.Devices
+        if (start != null) connectTo(start) else { _tab.value = Tab.Devices; wizard.open() }
     }
 
     private fun persist() {
@@ -358,6 +386,9 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     val pair: StateFlow<PairState> = _pair.asStateFlow()
     private var pairJob: Job? = null
 
+    /** From the wizard: Foyer is already on the TV, only pair. */
+    fun openPairingInstead() { wizard.close(); openPairing() }
+
     fun openPairing() { _pair.value = PairState.Idle; _pairingOpen.value = true }
 
     fun closePairing() {
@@ -375,6 +406,7 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     fun onPairingLink(raw: String) {
         val uri = PairingLink.parse(raw)
         _tab.value = Tab.Devices
+        wizard.close()
         _pairingOpen.value = true
         if (uri == null) {
             _pair.value = PairState.Failed(tr("Dieser Kopplungs-Link ist ungültig. Bitte den QR-Code am Fernseher neu scannen.", "This pairing link is invalid. Please scan the QR code on the TV again."))
@@ -429,11 +461,19 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
     }
 
     private fun finishPairing(tv: PairedTv) {
-        _tvs.update { list -> list.filterNot { it.fingerprint == tv.fingerprint } + tv }
+        adopt(tv)
         _pair.value = PairState.Idle
         _pairingOpen.value = false
         _tab.value = Tab.Remote
         say(tr("Mit „${tv.name}“ gekoppelt.", "Paired with \"${tv.name}\"."))
+    }
+
+    /** Stores a newly paired TV and connects to it. */
+    private fun adopt(tv: PairedTv) {
+        // Same name at the same address with another key: Foyer was reinstalled there, the old entry is dead.
+        _tvs.update { list ->
+            list.filterNot { it.fingerprint == tv.fingerprint || (it.name == tv.name && it.host == tv.host && it.port == tv.port) } + tv
+        }
         connectTo(tv)
     }
 
@@ -626,6 +666,10 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
         _transfers.update { list -> list.filter { it.state == TransferState.Queued || it.state == TransferState.Running } }
     }
 
+    /** What the apps on the TV offer as rows. Fails on TVs before 1.1. */
+    suspend fun contentFeeds(): Result<List<app.foyer.protocol.model.AppFeed>> =
+        runCatching { (session ?: throw LinkException(ErrorCode.busy, "not connected")).contentFeeds() }
+
     fun refreshFiles() {
         val s = session ?: return
         viewModelScope.launch { runCatching { _files.value = s.listFiles() }.onFailure { say(describeError(it)) } }
@@ -635,13 +679,13 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
         s.deleteFile(f.name); _files.value = s.listFiles()
     }
 
-    fun installFile(f: ReceivedFile) = fileAction(tr("Installation gestartet. Bitte am Fernseher bestätigen.", "Installation started. Please confirm on the TV.")) { it.installFile(f.name) }
+    fun installFile(f: ReceivedFile) = fileAction(tr("Installation gestartet. Bitte am Fernseher bestätigen.", "Installation started. Please confirm on the TV."), ::describeInstallError) { it.installFile(f.name) }
     fun openFile(f: ReceivedFile) = fileAction(tr("Wird am Fernseher geöffnet.", "Opening on the TV.")) { it.openFile(f.name) }
 
-    private fun fileAction(ok: String, block: suspend (TvSession) -> Unit) {
+    private fun fileAction(ok: String, explain: (Throwable) -> String = ::describeError, block: suspend (TvSession) -> Unit) {
         val s = session ?: return say(tr("Nicht mit dem Fernseher verbunden.", "Not connected to the TV."))
         viewModelScope.launch {
-            try { block(s); say(ok) } catch (e: CancellationException) { throw e } catch (e: Throwable) { say(describeError(e)) }
+            try { block(s); say(ok) } catch (e: CancellationException) { throw e } catch (e: Throwable) { say(explain(e)) }
         }
     }
 

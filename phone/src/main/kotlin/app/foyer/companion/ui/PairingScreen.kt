@@ -168,7 +168,7 @@ private fun PairingForm(vm: AppViewModel) {
         }
 
         Spacer(Modifier.height(4.dp))
-        Text("IP-Adresse", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(tr("IP-Adresse", "IP address"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 host, { host = it.trim() }, Modifier.weight(1f), label = { Text(tr("Adresse, z. B. 192.168.1.20", "Address, e.g. 192.168.1.20")) }, singleLine = true,

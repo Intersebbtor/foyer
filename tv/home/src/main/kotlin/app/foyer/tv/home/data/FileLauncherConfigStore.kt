@@ -18,7 +18,10 @@ import java.io.FileOutputStream
  * [LauncherConfigStore] backed by one JSON file. Writes are atomic (temp file + fsync + rename)
  * and serialized by a mutex, so concurrent updates from the UI and the phone link never interleave.
  */
-class FileLauncherConfigStore(private val file: File) : LauncherConfigStore {
+class FileLauncherConfigStore(
+    private val file: File,
+    private val stremioInstalled: () -> Boolean = { true },
+) : LauncherConfigStore {
 
     private val mutex = Mutex()
     private val state = MutableStateFlow(load())
@@ -40,7 +43,7 @@ class FileLauncherConfigStore(private val file: File) : LauncherConfigStore {
         withContext(NonCancellable) { mutex.withLock {
             val current = state.value
             if (newConfig.revision != current.revision) return@withLock null
-            val next = newConfig.copy(revision = current.revision + 1)
+            val next = newConfig.migrated(stremioInstalled()).copy(revision = current.revision + 1)
             persist(next)
             state.value = next
             next
@@ -49,7 +52,7 @@ class FileLauncherConfigStore(private val file: File) : LauncherConfigStore {
     private fun load(): LauncherConfig {
         if (!file.exists()) return LauncherConfig()
         return try {
-            JSON.decodeFromString(LauncherConfig.serializer(), file.readText())
+            JSON.decodeFromString(LauncherConfig.serializer(), file.readText()).migrated(stremioInstalled())
         } catch (e: Exception) {
             // Keep the broken file for diagnosis, start from defaults.
             file.renameTo(File(file.parentFile, file.name + ".corrupt"))

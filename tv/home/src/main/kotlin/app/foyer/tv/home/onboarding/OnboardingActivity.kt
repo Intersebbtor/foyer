@@ -152,7 +152,7 @@ private fun AccessibilityStep(onNext: () -> Unit) {
                 tr("„Einstellungen öffnen“ wählen", "Choose \"Open settings\""),
                 tr("Falls nötig: Geräteeinstellungen → Bedienungshilfen", "If needed: Device Preferences → Accessibility"),
                 tr("In der Liste „Foyer“ auswählen", "Select \"Foyer\" in the list"),
-                tr("Einschalten und mit OK bestätigen", "Turn it on and confirm with OK"),
+                tr("Einschalten und mit OK bestätigen (die Warnung zeigt Android bei jeder Bedienungshilfe)", "Turn it on and confirm with OK (Android shows that warning for every such service)"),
                 tr("Mit der Zurück-Taste hierher zurückkehren", "Come back here with the Back button"),
             ).forEachIndexed { i, text -> NumberedLine(i + 1, text) }
             Spacer(Modifier.height(18.dp))
@@ -188,9 +188,9 @@ private fun PairingStep(onDone: () -> Unit) {
     val first = remember { FocusRequester() }
     StepFrame(
         1,
-        tr("Mit dem Handy koppeln", "Pair with your phone"),
+        tr("Mit dem Handy koppeln (optional)", "Pair with your phone (optional)"),
         tr("Mit der App „Foyer Companion“ ordnest du Reihen, tippst Text am Handy und schickst Dateien oder ", "With the \"Foyer Companion\" app you arrange rows, type text on your phone and send files or ") +
-            tr("Hintergrundbilder. Ohne Konto, nur im Heimnetz. Du kannst das auch später in den Einstellungen tun.", "wallpapers. No account, home network only. You can also do this later in the settings."),
+            tr("Hintergrundbilder. Ohne Konto, nur im Heimnetz. Die App gibt es für Android. Mit iPhone oder ohne Handy überspringst du den Schritt: Alles Wichtige geht auch am Fernseher.", "wallpapers. No account, home network only. The app is for Android. With an iPhone or without a phone, skip this step: everything important also works on the TV."),
     ) {
         if (paired.isNotEmpty()) {
             StatusChip(true, okText = tr("Gekoppelt mit ${paired.first().name}", "Paired with ${paired.first().name}"))

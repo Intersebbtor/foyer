@@ -50,6 +50,7 @@ fun FoyerApp(vm: AppViewModel) {
     val pairing by vm.pairingOpen.collectAsState()
     val tvs by vm.tvs.collectAsState()
     val conn by vm.conn.collectAsState()
+    val wizard by vm.wizard.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -57,6 +58,12 @@ fun FoyerApp(vm: AppViewModel) {
         if (pairing) {
             Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
                 Box(Modifier.padding(pad)) { PairingScreen(vm) }
+            }
+            return@Surface
+        }
+        if (wizard.open) {
+            Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
+                Box(Modifier.padding(pad)) { SetupScreen(vm, wizard) }
             }
             return@Surface
         }

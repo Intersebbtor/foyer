@@ -1,5 +1,6 @@
 package app.foyer.protocol
 
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.model.AppInfo
 import app.foyer.protocol.model.FileTarget
 import app.foyer.protocol.model.InputFocus
@@ -52,8 +53,12 @@ interface TvSession : AutoCloseable {
     ): ReceivedFile
     suspend fun listFiles(): List<ReceivedFile>
     suspend fun deleteFile(name: String)
-    suspend fun installFile(name: String)
+    /** [whenVisible]: the TV asks once Foyer is on screen instead of covering what is playing. */
+    suspend fun installFile(name: String, whenVisible: Boolean = false)
     suspend fun openFile(name: String)
+
+    /** What the TV's apps offer as rows. */
+    suspend fun contentFeeds(): List<AppFeed> = throw LinkException(ErrorCode.unsupported, "content.feeds")
 
     // Stremio (added for task S; defaults keep older implementations compiling).
     suspend fun stremioStatus(): StremioInfo = throw LinkException(ErrorCode.unsupported, "stremio")

@@ -39,7 +39,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.model.LauncherConfig
+import app.foyer.protocol.model.isFeedRow
 import app.foyer.protocol.model.HomeLayout
 import app.foyer.protocol.model.TileSize
 import app.foyer.protocol.model.RowConfig
@@ -63,6 +65,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.foyer.tv.core.AppFeeds
 import app.foyer.tv.core.ContentAvailability
 import app.foyer.tv.core.FoyerGraph
 import app.foyer.tv.core.FoyerTokens
@@ -91,12 +94,12 @@ import java.util.Locale
 
 private fun edit(f: (LauncherConfig) -> LauncherConfig) = HomeModule.editConfig(f)
 
-private fun kindLabel(kind: RowKind) = when (kind) {
+private fun kindLabel(row: RowConfig) = if (row.isFeedRow) tr("Titel einer App", "Titles from one app") else when (row.kind) {
     RowKind.FAVORITES -> tr("Favoriten · große Banner", "Favorites · large banners")
     RowKind.CATEGORY -> tr("Kategorie", "Category")
     RowKind.CONTENT -> tr("Inhalts-Zeilen anderer Apps", "Content rows from other apps")
     RowKind.ALL_APPS -> tr("Alle übrigen Apps", "All other apps")
-    RowKind.STREMIO -> tr("Stremio · Weiterschauen", "Stremio · continue watching")
+    RowKind.STREMIO -> "Stremio"
 }
 
 @Composable
@@ -119,20 +122,30 @@ private fun Group(title: String) {
 fun ColumnScope.RowsSection(config: LauncherConfig) {
     var editing by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
+    var pickingFeed by remember { mutableStateOf(false) }
+    val published by HomeModule.content.feeds.collectAsStateWithLifecycle()
+    val feedRows = remember(published) { AppFeeds.of(published, AppFeeds.ownItems()) }
     config.rows.forEach { row ->
         val count = if (row.kind == RowKind.FAVORITES || row.kind == RowKind.CATEGORY) tr(" · ${row.packages.size} Apps", " · ${row.packages.size} apps") else ""
         SettingItem(
             title = row.title,
-            subtitle = kindLabel(row.kind) + count + if (!row.visible) tr(" · ausgeblendet", " · hidden") else "",
+            subtitle = kindLabel(row) + count + (if (!row.visible) tr(" · ausgeblendet", " · hidden") else "") +
+                if (row.isFeedRow && AppFeed.parse(row.id)?.let { (pkg, key) -> AppFeeds.find(feedRows, pkg, key) } == null) tr(" · gerade leer", " · empty right now") else "",
             onClick = { editing = row.id },
         ) {
-            Text(if (row.visible) "sichtbar" else "aus", style = FoyerType.Small)
+            Text(if (row.visible) tr("sichtbar", "visible") else tr("aus", "off"), style = FoyerType.Small)
         }
     }
     Spacer(Modifier.height(8.dp))
     SettingItem(tr("Neue Kategorie anlegen", "Create new category"), subtitle = tr("Apps per OK-Halten → „In Kategorie verschieben“ einsortieren", "Sort apps in by holding OK → \"Move to category\""), onClick = {
         edit { ConfigOps.createCategory(it).first }
     })
+    SettingItem(
+        tr("Zeile einer App anlegen", "Create a row for one app"),
+        subtitle = tr("Weiterschauen, Merkliste oder Empfehlungen, z. B. aus Video- und Musik-Apps", "Continue watching, watchlist or recommendations, e.g. from video and music apps"),
+        onClick = { pickingFeed = true },
+    )
+    if (pickingFeed) FeedDialog(config, onDismiss = { pickingFeed = false })
 
     val row = config.rows.firstOrNull { it.id == editing }
     if (row != null) RowDialog(row, config, onDismiss = { editing = null }, onRename = { editing = null; renaming = row.id })
@@ -143,7 +156,7 @@ fun ColumnScope.RowsSection(config: LauncherConfig) {
 @Composable
 private fun RowDialog(row: RowConfig, config: LauncherConfig, onDismiss: () -> Unit, onRename: () -> Unit) {
     val index = config.rows.indexOf(row)
-    FoyerDialog(row.title, onDismiss, subtitle = kindLabel(row.kind) + tr(" · Position ${index + 1} von ${config.rows.size}", " · position ${index + 1} of ${config.rows.size}")) { first ->
+    FoyerDialog(row.title, onDismiss, subtitle = kindLabel(row) + tr(" · Position ${index + 1} von ${config.rows.size}", " · position ${index + 1} of ${config.rows.size}")) { first ->
         SettingItem(tr("Umbenennen", "Rename"), Modifier.focusRequester(first), onClick = onRename)
         // Inside a Dialog the context is a wrapper; unwrap it to reach the activity.
         val activity = androidx.compose.ui.platform.LocalContext.current.let { c ->
@@ -156,11 +169,40 @@ private fun RowDialog(row: RowConfig, config: LauncherConfig, onDismiss: () -> U
             activity?.finish()
         })
         ToggleItem(tr("Auf dem Startbildschirm zeigen", "Show on the home screen"), row.visible, { v -> edit { ConfigOps.setRowVisible(it, row.id, v) } })
+        if (row.isFeedRow) {
+            SettingItem(tr("Zeile löschen", "Delete row"), subtitle = tr("Die Titel erscheinen wieder bei den Zeilen aller Apps", "The titles appear among the rows of all apps again"), onClick = {
+                edit { ConfigOps.deleteRow(it, row.id) }
+                onDismiss()
+            })
+        }
         if (row.kind == RowKind.CATEGORY) {
             SettingItem(tr("Kategorie löschen", "Delete category"), subtitle = tr("Die Apps erscheinen wieder unter „Alle Apps“", "The apps appear under \"All apps\" again"), onClick = {
                 edit { ConfigOps.deleteRow(it, row.id) }
                 onDismiss()
             })
+        }
+    }
+}
+
+/** Every list of titles any app offers. Picking one gives it a row of its own. */
+@Composable
+private fun FeedDialog(config: LauncherConfig, onDismiss: () -> Unit) {
+    val open = remember { AppFeeds.current(source = HomeModule.content).filter { f -> config.rows.none { it.id == f.rowId && it.visible } } }
+    FoyerDialog(
+        tr("Zeile einer App", "Row for one app"), onDismiss,
+        subtitle = tr("Hier steht, was deine Apps gerade anbieten. Fehlt eine App, öffne sie einmal.", "What your apps offer right now. If an app is missing, open it once."),
+    ) { first ->
+        if (open.isEmpty()) {
+            Note(tr("Gerade bietet keine weitere App etwas an.", "No other app offers anything right now."))
+            FoyerButton(tr("Schließen", "Close"), onClick = onDismiss, modifier = Modifier.focusRequester(first))
+        }
+        Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+            open.forEachIndexed { i, feed ->
+                SettingItem(feed.rowTitle, Modifier.firstFocus(first, i == 0), subtitle = tr("${feed.count} Titel", if (feed.count == 1) "1 title" else "${feed.count} titles"), onClick = {
+                    edit { ConfigOps.addFeedRow(it, feed) }
+                    onDismiss()
+                })
+            }
         }
     }
 }
@@ -408,7 +450,7 @@ private fun BackgroundPicker(current: WallpaperConfig, onDismiss: () -> Unit) {
             onSave = { v -> draft = draft.copy(subreddit = v) }, onDismiss = { dialog = null },
         )
         "id" -> TextDialog(
-            tr("Reddit-App-Kennung", "Reddit app ID"), draft.redditClientId, tr("Steht bei reddit.com/prefs/apps unter dem App-Namen. Leer = Wikimedia-Fotos.", "Shown at reddit.com/prefs/apps under the app name. Empty = Wikimedia photos."), 40,
+            tr("Reddit-App-Kennung", "Reddit app ID"), draft.redditClientId, tr("Woher du sie bekommst, steht in der Anleitung auf GitHub. Leer = Wikimedia-Fotos.", "The guide on GitHub shows how to get it. Empty = Wikimedia photos."), 40,
             { if (it.isBlank()) "" else RedditSource.normalizeClientId(it) },
             onSave = { v -> draft = draft.copy(redditClientId = v) }, onDismiss = { dialog = null },
         )
@@ -501,6 +543,7 @@ fun ColumnScope.ContentSection(config: LauncherConfig) {
         { v -> edit { it.copy(onlinePosters = v) } },
         subtitle = tr("Nur HTTPS, ohne Cookies. Aus: nur bereits gespeicherte Bilder", "HTTPS only, no cookies. Off: only images already saved"),
     )
+    StremioBlock()
     val packages = (rows.map { it.packageName } + config.contentRows.perApp.keys).filter { it.isNotEmpty() }.distinct()
     if (packages.isNotEmpty()) {
         Group(tr("Pro App", "Per app"))
@@ -662,6 +705,90 @@ private fun AppPickerDialog(current: String?, onPick: (String?) -> Unit, onDismi
     }
 }
 
+// ---- Stremio (only when installed) ----
+
+@Composable
+private fun StremioBlock() {
+    val status by FoyerGraph.stremio.status.collectAsStateWithLifecycle()
+    if (!status.installed) return
+    var signingIn by remember { mutableStateOf(false) }
+    Group("Stremio")
+    if (status.accountLinked) {
+        SettingItem(
+            tr("Konto verknüpft", "Account linked"),
+            subtitle = listOfNotNull(status.accountEmail, status.lastError).joinToString(" · ").ifEmpty { null },
+            onClick = { HomeModule.scope.launch { FoyerGraph.stremio.logout() } },
+        ) { Text(tr("Trennen", "Unlink"), style = FoyerType.Small) }
+    } else {
+        SettingItem(
+            tr("Mit Stremio-Konto anmelden", "Sign in with your Stremio account"),
+            subtitle = tr("Optional. Ohne Konto zeigt Foyer nur den Verlauf auf diesem Gerät", "Optional. Without an account, Foyer only shows this device's history"),
+            onClick = { signingIn = true },
+        )
+    }
+    if (signingIn) StremioLoginDialog(onDismiss = { signingIn = false })
+}
+
+/** The password goes to Stremio once and is not stored. */
+@Composable
+private fun StremioLoginDialog(onDismiss: () -> Unit) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val passwordFocus = remember { FocusRequester() }
+    val submit: () -> Unit = {
+        if (!busy && email.isNotBlank() && password.isNotEmpty()) {
+            busy = true
+            error = null
+            scope.launch {
+                FoyerGraph.stremio.login(email, password)
+                    .onSuccess { onDismiss() }
+                    .onFailure { error = it.message ?: tr("Anmeldung fehlgeschlagen.", "Sign-in failed.") }
+                busy = false
+            }
+        }
+    }
+    FoyerDialog(tr("Stremio-Konto", "Stremio account"), onDismiss) { first ->
+        Text(tr("E-Mail", "Email"), style = FoyerType.Small)
+        LoginField(email, { email = it }, Modifier.focusRequester(first),
+            KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = ImeAction.Next),
+            KeyboardActions(onNext = { passwordFocus.requestFocus() }))
+        Spacer(Modifier.height(10.dp))
+        Text(tr("Passwort", "Password"), style = FoyerType.Small)
+        LoginField(password, { password = it }, Modifier.focusRequester(passwordFocus),
+            KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
+            KeyboardActions(onDone = { submit() }), secret = true)
+        Spacer(Modifier.height(8.dp))
+        Text(error ?: tr("Geht direkt an Stremio. Foyer speichert das Passwort nicht.", "Goes straight to Stremio. Foyer does not store the password."), style = FoyerType.Small)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FoyerButton(if (busy) tr("Melde an …", "Signing in …") else tr("Anmelden", "Sign in"), onClick = submit, primary = true)
+            FoyerButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun LoginField(value: String, onChange: (String) -> Unit, modifier: Modifier, options: KeyboardOptions, actions: KeyboardActions, secret: Boolean = false) {
+    BasicTextField(
+        value = value,
+        onValueChange = { onChange(it.take(200)) },
+        singleLine = true,
+        textStyle = FoyerType.Label,
+        cursorBrush = SolidColor(LocalAccent.current),
+        visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = options,
+        keyboardActions = actions,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(FoyerTokens.SurfaceHigh)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    )
+}
+
 // ---- Phone ----
 
 @Composable
@@ -674,7 +801,7 @@ fun ColumnScope.PhoneSection() {
         context.startSafely(FoyerGraph.link.pairingIntent(context), tr("Die Kopplung ist in dieser Version noch nicht verfügbar.", "Pairing is not available in this version yet."))
     })
     Group(tr("Gekoppelte Geräte", "Paired devices"))
-    if (paired.isEmpty()) Note(tr("Noch kein Handy gekoppelt.", "No phone paired yet."))
+    if (paired.isEmpty()) Note(tr("Noch kein Handy gekoppelt. Die App gibt es für Android. Foyer funktioniert auch ganz ohne Handy.", "No phone paired yet. The app is for Android. Foyer also works without any phone."))
     val dateFormat = SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), app.foyer.protocol.I18n.locale)
     paired.forEach { device ->
         val online = connected.any { it.fingerprint == device.fingerprint }

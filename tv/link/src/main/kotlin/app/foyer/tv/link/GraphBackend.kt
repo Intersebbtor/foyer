@@ -17,6 +17,7 @@ import app.foyer.protocol.model.ReceivedFile
 import app.foyer.protocol.model.RemoteKey
 import app.foyer.protocol.model.SystemInfo
 import app.foyer.protocol.model.WallpaperKind
+import app.foyer.protocol.ContentFeedsBody
 import app.foyer.protocol.ErrorBody
 import app.foyer.protocol.ErrorCode
 import app.foyer.protocol.MessageType
@@ -29,6 +30,7 @@ import app.foyer.protocol.server.FileSink
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import app.foyer.protocol.server.TvBackend
+import app.foyer.tv.core.AppFeeds
 import app.foyer.tv.core.FoyerGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +48,7 @@ import java.io.OutputStream
  * implementations installed by other modules are always used. UI-affecting calls run on the main thread.
  */
 internal class GraphBackend(private val context: Context, private val graph: FoyerGraph) : TvBackend {
+    private val installGate = InstallGate(context.applicationContext) { graph.apkInstaller }
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override val events: Flow<TvEvent> = merge(
@@ -131,10 +134,9 @@ internal class GraphBackend(private val context: Context, private val graph: Foy
 
     override suspend fun deleteFile(name: String): Boolean = graph.fileInbox.delete(name)
 
-    override suspend fun installFile(name: String): Boolean {
+    override suspend fun installFile(name: String, whenVisible: Boolean): Boolean {
         if (files().none { it.name == name && it.isApk }) return false
-        if (!graph.apkInstaller.canInstall()) throw SecurityException("installing apps is not allowed")
-        graph.apkInstaller.install(name)
+        installGate.request(name, whenVisible)
         return true
     }
 
@@ -145,9 +147,13 @@ internal class GraphBackend(private val context: Context, private val graph: Foy
         mainHandler.post(block)
     }
 
-    // --- Stremio (stremio.* messages, see docs/PROTOCOL.md) ---
+    // --- Content feeds and Stremio (content.*, stremio.* messages, see docs/PROTOCOL.md) ---
 
     override suspend fun handleExtension(type: String, body: JsonElement): ExtensionResponse? = when (type) {
+        MessageType.CONTENT_FEEDS -> ExtensionResponse(
+            MessageType.CONTENT_FEEDS_OK,
+            extensionJson.encodeToJsonElement(ContentFeedsBody.serializer(), ContentFeedsBody(AppFeeds.current(graph))),
+        )
         MessageType.STREMIO_STATUS -> stremioStatus()
         MessageType.STREMIO_LOGIN -> {
             val request = extensionJson.decodeFromJsonElement(StremioLoginBody.serializer(), body)

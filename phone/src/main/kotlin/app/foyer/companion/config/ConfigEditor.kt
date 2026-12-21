@@ -1,9 +1,11 @@
 package app.foyer.companion.config
 
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.model.AppInfo
 import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.RowConfig
 import app.foyer.protocol.model.RowKind
+import app.foyer.protocol.model.isFeedRow
 import app.foyer.protocol.model.RedditSource
 import app.foyer.protocol.model.WallpaperThemes
 import app.foyer.protocol.model.WallpaperConfig
@@ -31,15 +33,24 @@ object ConfigEditor {
         return config.copy(rows = config.rows.toMutableList().apply { add(at, row) })
     }
 
+    /** Gives one feed of one app its own row above "all apps". Shows it again if it exists already. */
+    fun addFeedRow(config: LauncherConfig, feed: AppFeed): LauncherConfig {
+        if (config.rows.any { it.id == feed.rowId }) return setRowVisible(config, feed.rowId, true)
+        val row = RowConfig(id = feed.rowId, title = feed.rowTitle.take(40), kind = RowKind.CONTENT)
+        val allAppsIndex = config.rows.indexOfFirst { it.kind == RowKind.ALL_APPS }
+        val at = if (allAppsIndex >= 0) allAppsIndex else config.rows.size
+        return config.copy(rows = config.rows.toMutableList().apply { add(at, row) })
+    }
+
     fun renameRow(config: LauncherConfig, rowId: String, title: String): LauncherConfig {
         val clean = cleanTitle(title) ?: return config
         return mapRow(config, rowId) { it.copy(title = clean) }
     }
 
-    /** Only user categories can be deleted. Their apps fall back to ALL_APPS. */
+    /** User categories (their apps fall back to ALL_APPS) and feed rows can be deleted. */
     fun deleteRow(config: LauncherConfig, rowId: String): LauncherConfig {
         val row = config.rows.firstOrNull { it.id == rowId } ?: return config
-        if (row.kind != RowKind.CATEGORY) return config
+        if (row.kind != RowKind.CATEGORY && !row.isFeedRow) return config
         return config.copy(rows = config.rows.filterNot { it.id == rowId })
     }
 

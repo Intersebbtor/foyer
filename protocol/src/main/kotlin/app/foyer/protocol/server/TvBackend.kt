@@ -50,7 +50,7 @@ interface TvBackend {
     suspend fun deleteFile(name: String): Boolean
 
     /** False if there is no such APK. Throws [SecurityException] if installing is not allowed. */
-    suspend fun installFile(name: String): Boolean
+    suspend fun installFile(name: String, whenVisible: Boolean): Boolean
     suspend fun openFile(name: String): Boolean
 
     /**

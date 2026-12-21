@@ -1,11 +1,16 @@
 package app.foyer.tv.home.data
 
 import androidx.compose.runtime.Immutable
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.model.AppInfo
 import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.RowKind
+import app.foyer.protocol.model.isFeedRow
+import app.foyer.tv.core.AppFeeds
 import app.foyer.tv.core.ContentItem
 import app.foyer.tv.core.ContentRow
+import app.foyer.tv.core.FeedContent
+import app.foyer.tv.core.WATCH_NEXT_APP_PREFIX
 
 @Immutable
 sealed interface HomeItem {
@@ -48,8 +53,10 @@ fun buildHomeRows(
     apps: List<AppInfo>,
     contentRows: List<ContentRow>,
     contentAvailable: Boolean,
-    stremioItems: List<ContentItem> = emptyList(),
-    stremioPackage: String? = null,
+    /** Everything the apps publish, see ContentRowsSource.feeds. */
+    published: List<ContentRow> = contentRows,
+    /** "Continue" titles per app from an optional integration, see [AppFeeds.of]. */
+    own: Map<String, List<ContentItem>> = emptyMap(),
 ): List<HomeRow> {
     val byPackage = apps.filterNot { it.hidden || it.packageName in config.hiddenPackages }
         .associateBy { it.packageName }
@@ -58,13 +65,12 @@ fun buildHomeRows(
         .filter { it.kind == RowKind.FAVORITES || it.kind == RowKind.CATEGORY }
         .flatMapTo(HashSet()) { it.packages }
 
-    // Stremio on Android TV fills its own "Weiterschauen" channel, not the shared Watch Next list.
-    // Without account or Watch Next items, the Stremio row shows that channel (and only there, no duplicate).
-    val stremioRowShown = visibleRows.any { it.kind == RowKind.STREMIO }
-    val stremioChannel = if (stremioRowShown && stremioItems.isEmpty() && contentAvailable) {
-        stremioContinueChannel(contentRows, stremioPackage)
-    } else null
-    val stremioShown = stremioItems.ifEmpty { stremioChannel?.items.orEmpty().map(::withStremioBackdrop) }
+    val feeds = if (config.contentRows.enabled) AppFeeds.of(if (contentAvailable) published else emptyList(), own) else emptyList()
+    // Rows of their own, also hidden ones: their titles never show up a second time in the shared rows.
+    val feedOfRow = config.rows.filter { it.isFeedRow }.mapNotNull { row ->
+        AppFeed.parse(row.id)?.let { (pkg, key) -> AppFeeds.find(feeds, pkg, key) }?.let { row.id to it }
+    }.toMap()
+    val taken = feedOfRow.values.flatMapTo(HashSet()) { it.sourceIds }
 
     val result = ArrayList<HomeRow>()
     for (row in visibleRows) {
@@ -77,16 +83,14 @@ fun buildHomeRows(
                 }
             }
             RowKind.CONTENT -> {
-                if (!config.contentRows.enabled || !contentAvailable) continue
-                for (content in contentRows) {
-                    if (config.contentRows.perApp[content.packageName] == false) continue
-                    if (content.items.isEmpty() || content.id == stremioChannel?.id) continue
-                    result += posterRow("content:" + content.id, row.id, RowKind.CONTENT, content.title, content.items)
+                if (row.isFeedRow) {
+                    val feed = feedOfRow[row.id] ?: continue
+                    result += posterRow(row.id, row.id, RowKind.CONTENT, row.title, feed.items.map { if (feed.packageName in own) withBackdrop(it) else it })
+                } else {
+                    result += sharedContentRows(row.id, config, contentRows.takeIf { contentAvailable }.orEmpty(), feeds, own, taken, byPackage)
                 }
             }
-            RowKind.STREMIO -> {
-                if (stremioShown.isNotEmpty()) result += posterRow(row.id, row.id, RowKind.STREMIO, row.title, stremioShown)
-            }
+            RowKind.STREMIO -> Unit // LauncherConfig.migrated() replaced it
             RowKind.ALL_APPS -> {
                 val items = byPackage.values.filter { it.packageName !in placed }
                     .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
@@ -98,23 +102,44 @@ fun buildHomeRows(
     return result
 }
 
+/** The rows of all apps that have no row of their own. */
+private fun sharedContentRows(
+    rowId: String,
+    config: LauncherConfig,
+    contentRows: List<ContentRow>,
+    feeds: List<FeedContent>,
+    own: Map<String, List<ContentItem>>,
+    taken: Set<String>,
+    apps: Map<String, AppInfo>,
+): List<HomeRow> {
+    if (!config.contentRows.enabled) return emptyList()
+    fun shown(pkg: String) = config.contentRows.perApp[pkg] != false
+    val result = ArrayList<HomeRow>()
+    val done = HashSet(taken)
+    // Titles from an integration replace what the same app publishes as "continue watching".
+    val hasOwnRow = config.rows.mapNotNullTo(HashSet()) { row -> AppFeed.parse(row.id)?.takeIf { it.second == AppFeed.CONTINUE }?.first }
+    for (feed in feeds) {
+        val pkg = feed.packageName
+        if (feed.key != AppFeed.CONTINUE || own[pkg].isNullOrEmpty() || pkg in hasOwnRow || !shown(pkg)) continue
+        done += feed.sourceIds
+        val title = listOfNotNull(apps[pkg]?.label, feed.title).joinToString(" · ")
+        result += posterRow("content:own:$pkg", rowId, RowKind.CONTENT, title, feed.items.map(::withBackdrop))
+    }
+    for (content in contentRows) {
+        if (!shown(content.packageName) || content.id in done) continue
+        val items = content.items.filterNot { content.packageName.isEmpty() && WATCH_NEXT_APP_PREFIX + it.packageName in done }
+        if (items.isNotEmpty()) result += posterRow("content:" + content.id, rowId, RowKind.CONTENT, content.title, items)
+    }
+    return result
+}
+
 private val IMDB_ID = Regex("""tt\d{6,10}""")
 
-/** Channel items carry no backdrop; Stremio's image CDN has one per IMDb id (same source as the account rows). */
-fun withStremioBackdrop(item: ContentItem): ContentItem {
+/** For apps with an integration: channel items carry no wide image, metahub.space has one per IMDb title. */
+fun withBackdrop(item: ContentItem): ContentItem {
     if (item.backdropUri != null) return item
     val id = listOfNotNull(item.intentUri, item.id).firstNotNullOfOrNull { IMDB_ID.find(it)?.value } ?: return item
     return item.copy(backdropUri = "https://images.metahub.space/background/medium/$id/img")
-}
-
-private val CONTINUE_TITLE = Regex("weiterschau|fortsetz|continue", RegexOption.IGNORE_CASE)
-
-/** Stremio's own "continue watching" channel among the content rows, null if Stremio has none. */
-fun stremioContinueChannel(contentRows: List<ContentRow>, stremioPackage: String?): ContentRow? {
-    if (stremioPackage == null) return null
-    return contentRows.firstOrNull {
-        it.packageName == stremioPackage && it.items.isNotEmpty() && CONTINUE_TITLE.containsMatchIn(it.title)
-    }
 }
 
 /**

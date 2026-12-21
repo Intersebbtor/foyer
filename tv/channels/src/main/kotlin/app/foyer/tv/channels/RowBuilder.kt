@@ -3,6 +3,7 @@ package app.foyer.tv.channels
 import app.foyer.protocol.model.ContentRowsConfig
 import app.foyer.tv.core.ContentItem
 import app.foyer.tv.core.ContentRow
+import app.foyer.tv.core.WATCH_NEXT_APP_PREFIX
 
 /** Pure logic (no Android types) so it can be unit tested. */
 
@@ -37,6 +38,11 @@ fun applyConfig(rows: List<ContentRow>, config: ContentRowsConfig): List<Content
 fun watchNextRow(items: List<ContentItem>): ContentRow? =
     if (items.isEmpty()) null
     else ContentRow(WATCH_NEXT_ROW_ID, WATCH_NEXT_ROW_PACKAGE, WATCH_NEXT_TITLE, items.take(MAX_ITEMS_PER_ROW))
+
+/** The same titles, but one list per app. */
+fun watchNextPerApp(items: List<ContentItem>): List<ContentRow> =
+    items.filter { it.packageName.isNotEmpty() }.groupBy { it.packageName }
+        .map { (pkg, own) -> ContentRow(WATCH_NEXT_APP_PREFIX + pkg, pkg, WATCH_NEXT_TITLE, own.take(MAX_ITEMS_PER_ROW)) }
 
 /** Sentinel package for the combined Watch Next row (items keep their own packageName). */
 const val WATCH_NEXT_ROW_PACKAGE = ""

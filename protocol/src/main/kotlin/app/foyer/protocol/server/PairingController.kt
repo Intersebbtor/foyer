@@ -56,15 +56,21 @@ class PairingController(
 
     private val lock = Any()
     private var generation = 0L
+    /** Set when the window was opened for one known phone (setup over adb): every other phone is denied. */
+    private var onlyPeer: String? = null
     private var wrongSinceRotation = 0
     private var wrongInWindow = 0
     private var confirmation: CompletableDeferred<Boolean>? = null
     private var expiryJob: Job? = null
 
-    /** Opens a new window (or restarts the current one) with a fresh secret and code. */
-    fun open() {
+    /**
+     * Opens a new window (or restarts the current one) with a fresh secret and code.
+     * With [onlyPeer] only the phone with that certificate fingerprint can use the window.
+     */
+    fun open(onlyPeer: String? = null) {
         synchronized(lock) {
             cancelPendingLocked()
+            this.onlyPeer = onlyPeer
             generation++
             wrongSinceRotation = 0
             wrongInWindow = 0
@@ -121,6 +127,7 @@ class PairingController(
         val expiresAt: Long
         synchronized(lock) {
             val st = currentOpen() ?: return PairOutcome.Denied("no pairing window")
+            if (onlyPeer != null && onlyPeer != phoneFp) return PairOutcome.Denied("window is for another phone")
             val expected = when (method) {
                 PairMethod.qr -> LinkCrypto.qrProof(st.secret, tvFp, phoneFp)
                 PairMethod.code -> LinkCrypto.codeProof(st.code, tvFp, phoneFp)

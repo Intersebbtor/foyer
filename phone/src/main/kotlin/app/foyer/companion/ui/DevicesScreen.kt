@@ -75,11 +75,12 @@ fun DevicesScreen(vm: AppViewModel) {
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(tr("Update für den Fernseher", "Update for the TV"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(tr("Foyer ${u.from} → ${u.to}. Das Update steckt in dieser App und geht direkt an den Fernseher, ohne Internet.",
+                        Text(if (u.sent) tr("Foyer ${u.to} liegt am Fernseher bereit. Öffne dort Foyer und wähle „Aktualisieren“.", "Foyer ${u.to} is ready on the TV. Open Foyer there and choose \"Update\".")
+                            else tr("Foyer ${u.from} → ${u.to}. Das Update steckt in dieser App und geht direkt an den Fernseher, ohne Internet.",
                             "Foyer ${u.from} → ${u.to}. The update ships inside this app and goes straight to the TV, no internet needed."),
                             style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = vm::updateTv, enabled = !u.running) {
-                            Text(if (u.running) tr("Wird gesendet …", "Sending …") else tr("Fernseher aktualisieren", "Update TV"))
+                        Button(onClick = { vm.updateTv() }, enabled = !u.running) {
+                            Text(if (u.running) tr("Wird gesendet …", "Sending …") else if (u.sent) tr("Nochmal senden", "Send again") else tr("Fernseher aktualisieren", "Update TV"))
                         }
                     }
                 }
@@ -98,7 +99,7 @@ fun DevicesScreen(vm: AppViewModel) {
                         Icon(Icons.Rounded.Tv, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                         Text(tr("Noch kein Fernseher gekoppelt", "No TV paired yet"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            tr("Öffne am Fernseher in Foyer „Mit Handy koppeln“ und scanne den QR-Code mit der Kamera-App.", "On the TV, open \"Pair with phone\" in Foyer and scan the QR code with your camera app."),
+                            tr("Diese App bringt Foyer auf deinen Fernseher. Ist Foyer dort schon installiert, kopple es mit dem QR-Code.", "This app brings Foyer to your TV. If Foyer is already installed there, pair it with the QR code."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -114,7 +115,12 @@ fun DevicesScreen(vm: AppViewModel) {
         }
 
         item {
-            PrimaryButton(tr("Neuen Fernseher koppeln", "Pair a new TV"), vm::openPairing)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(tr("Foyer auf einem Fernseher einrichten", "Set up Foyer on a TV"), vm.wizard::open)
+                OutlinedButton(vm::openPairing, Modifier.fillMaxWidth().height(52.dp)) {
+                    Text(tr("Mit QR-Code oder Code koppeln", "Pair with QR code or code"))
+                }
+            }
         }
 
         item { Spacer(Modifier.height(8.dp)); SectionLabel(tr("Dieses Handy", "This phone")) }

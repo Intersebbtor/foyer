@@ -1,0 +1,4 @@
+<resources>
+    <string name="system_a11y_label">Foyer</string>
+    <string name="system_a11y_description">Foyer nutzt diese Bedienungshilfe für drei Dinge: Die Home-Taste öffnet Foyer statt des Standard-Startbildschirms. Text, Tasten und Mauszeiger vom gekoppelten Handy wirken auf diesem Fernseher. Foyer liest keine Inhalte aus und sendet nichts ins Internet.</string>
+</resources>

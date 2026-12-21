@@ -8,7 +8,10 @@ import app.foyer.protocol.ErrorCode
 import app.foyer.protocol.FileAcceptBody
 import app.foyer.protocol.FileDoneBody
 import app.foyer.protocol.FileListBody
+import app.foyer.protocol.ContentFeedsBody
+import app.foyer.protocol.FileInstallBody
 import app.foyer.protocol.FileNameBody
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.FileOfferBody
 import app.foyer.protocol.FileStoredBody
 import app.foyer.protocol.FrameCodec
@@ -207,8 +210,11 @@ class FoyerTvSession internal constructor(
     override suspend fun deleteFile(name: String) =
         call(MessageType.FILE_DELETE, json(FileNameBody.serializer(), FileNameBody(name)))
 
-    override suspend fun installFile(name: String) =
-        call(MessageType.FILE_INSTALL, json(FileNameBody.serializer(), FileNameBody(name)))
+    override suspend fun installFile(name: String, whenVisible: Boolean) =
+        call(MessageType.FILE_INSTALL, json(FileInstallBody.serializer(), FileInstallBody(name, whenVisible)))
+
+    override suspend fun contentFeeds(): List<AppFeed> =
+        call(MessageType.CONTENT_FEEDS, ClientConnection.EMPTY, ContentFeedsBody.serializer()).feeds
 
     override suspend fun openFile(name: String) =
         call(MessageType.FILE_OPEN, json(FileNameBody.serializer(), FileNameBody(name)))

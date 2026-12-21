@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Needed for any socket, even LAN-only. Foyer never talks to the internet. -->
+    <!-- Needed for any socket, even LAN-only. This app never talks to the internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -13,6 +13,7 @@
         android:dataExtractionRules="@xml/no_backup"
         android:networkSecurityConfig="@xml/network_security"
         android:label="@string/app_name"
+        android:icon="@mipmap/ic_foyer_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"

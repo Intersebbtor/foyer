@@ -80,6 +80,37 @@ class LinkEndToEndTest {
     }
 
     @Test
+    fun knownPhoneCanPairAgain() = runBlocking<Unit> {
+        val rig = rig()
+        val connector = rig.newConnector()
+        rig.pairing.open()
+        connector.pairWithQr(rig.qrUri(), "Pixel")
+        rig.pairing.open()
+        val again = connector.pairWithQr(rig.qrUri(), "Pixel 9")
+        connector.connect(again, "Pixel 9").close()
+        assertEquals(listOf("Pixel 9"), rig.devices.devices.value.map { it.name })
+        // The proof still counts, also for a known phone.
+        rig.pairing.open()
+        val wrong = rig.qrUri().copy(secret = LinkCrypto.base64Url(ByteArray(16)))
+        assertEquals(ErrorCode.denied, assertFailsWith<LinkException> { connector.pairWithQr(wrong, "Pixel") }.code)
+    }
+
+    @Test
+    fun windowForOnePhoneRefusesOthers() = runBlocking<Unit> {
+        val rig = rig()
+        val mine = rig.newConnector()
+        rig.pairing.open(onlyPeer = mine.fingerprint)
+        val uri = rig.qrUri()
+        assertEquals(ErrorCode.denied, assertFailsWith<LinkException> { rig.newConnector().pairWithQr(uri, "Evil") }.code)
+        mine.pairWithQr(uri, "Pixel")
+        assertEquals(listOf(mine.fingerprint), rig.devices.devices.value.map { it.fingerprint })
+        // The restriction ends with the window.
+        rig.pairing.open()
+        rig.newConnector().pairWithQr(rig.qrUri(), "Tablet")
+        assertEquals(2, rig.devices.devices.value.size)
+    }
+
+    @Test
     fun wrongPinnedFingerprintIsRejected() = runBlocking<Unit> {
         val rig = rig()
         rig.pairing.open()

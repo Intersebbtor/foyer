@@ -1,5 +1,6 @@
 package app.foyer.tv.link
 
+import app.foyer.protocol.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -104,20 +105,20 @@ class LinkForegroundService : Service() {
 
     private fun createChannel() {
         val channel = NotificationChannel(
-            CHANNEL_ID, getString(R.string.link_channel_name), NotificationManager.IMPORTANCE_LOW,
-        ).apply { description = getString(R.string.link_channel_description) }
+            CHANNEL_ID, tr("Handy-Verbindung", "Phone connection"), NotificationManager.IMPORTANCE_LOW,
+        ).apply { description = tr("Zeigt, ob die Foyer-App auf deinem Handy verbunden ist.", "Shows whether the Foyer app on your phone is connected.") }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     private fun notification(connected: List<String>): Notification {
         val text = if (connected.isEmpty()) {
-            getString(R.string.link_notification_idle)
+            tr("Bereit für die Foyer-App", "Ready for the Foyer app")
         } else {
-            getString(R.string.link_notification_connected, connected.joinToString(", "))
+            tr("Verbunden: ${connected.joinToString(", ")}", "Connected: ${connected.joinToString(", ")}")
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_link_notification)
-            .setContentTitle(getString(R.string.link_notification_title))
+            .setContentTitle(tr("Foyer", "Foyer"))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

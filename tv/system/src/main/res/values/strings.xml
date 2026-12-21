@@ -1,4 +1,4 @@
 <resources>
     <string name="system_a11y_label">Foyer</string>
-    <string name="system_a11y_description">Foyer nutzt diese Bedienungshilfe für drei Dinge: Die Home-Taste öffnet Foyer statt des Standard-Startbildschirms. Text, Tasten und Mauszeiger vom gekoppelten Handy wirken auf diesem Fernseher. Foyer liest keine Inhalte aus und sendet nichts ins Internet.</string>
+    <string name="system_a11y_description">Foyer uses this accessibility service for three things: The Home button opens Foyer instead of the stock home screen. Buttons you assign yourself open the app you picked. Text, keys and pointer from the paired phone act on this TV. Foyer does not collect screen content and sends nothing to the internet.</string>
 </resources>

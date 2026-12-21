@@ -1,5 +1,6 @@
 package app.foyer.tv.link
 
+import app.foyer.protocol.tr
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -33,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,7 +117,7 @@ private fun PairingScreen(controller: LinkController, startedAtMs: () -> Long) {
     ) {
         Column(Modifier.fillMaxSize()) {
             Text(
-                stringResource(R.string.pair_title),
+                tr("Mit Handy koppeln", "Pair with phone"),
                 color = FoyerTokens.Text,
                 fontSize = FoyerTokens.TitleSize,
                 fontWeight = FontWeight.SemiBold,
@@ -169,18 +169,18 @@ private fun OpenWindow(controller: LinkController, state: PairingState.Open, ser
     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         Box(Modifier.size(252.dp), contentAlignment = Alignment.Center) {
             if (uri != null) {
-                QrCode(uri, 220.dp, stringResource(R.string.pair_qr_description))
+                QrCode(uri, 220.dp, tr("QR-Code zum Koppeln", "QR code for pairing"))
             } else {
                 Text(
-                    stringResource(if (serverReady) R.string.pair_no_network else R.string.pair_starting),
+                    if (serverReady) tr("Kein Heimnetz gefunden. Verbinde den Fernseher mit dem WLAN oder LAN.", "No home network found. Connect the TV to Wi-Fi or Ethernet.") else tr("Verbindung wird vorbereitet …", "Preparing the connection …"),
                     color = FoyerTokens.TextMuted,
                     fontSize = FoyerTokens.TileLabelSize,
                 )
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.pair_qr_hint), color = FoyerTokens.Text, fontSize = 18.sp, lineHeight = 24.sp)
-            Text(stringResource(R.string.pair_code_hint), color = FoyerTokens.TextMuted, fontSize = 16.sp, lineHeight = 22.sp)
+            Text(tr("Scanne den QR-Code mit der Kamera deines Handys.", "Scan the QR code with your phone's camera."), color = FoyerTokens.Text, fontSize = 18.sp, lineHeight = 24.sp)
+            Text(tr("Oder wähle in der Foyer-App „Mit Code koppeln“ und gib diesen Code ein:", "Or choose \"Pair with code\" in the Foyer app and enter this code:"), color = FoyerTokens.TextMuted, fontSize = 16.sp, lineHeight = 22.sp)
             Text(
                 formatCode(state.code),
                 color = FoyerTokens.AccentDefault,
@@ -192,14 +192,14 @@ private fun OpenWindow(controller: LinkController, state: PairingState.Open, ser
                 softWrap = false,
             )
             Text(
-                stringResource(R.string.pair_valid_for, "%d:%02d".format(remainingS / 60, remainingS % 60)),
+                tr("Gültig noch ${"%d:%02d".format(remainingS / 60, remainingS % 60)}", "Valid for ${"%d:%02d".format(remainingS / 60, remainingS % 60)}"),
                 color = FoyerTokens.TextMuted,
                 fontSize = FoyerTokens.TileLabelSize,
             )
             controller.serverInfo.value?.let { info ->
                 val host = NetworkAddresses.lanAddress(controller.context) ?: "–"
                 Text(
-                    stringResource(R.string.pair_tv_address, controller.tvName(), "$host:${info.port}"),
+                    tr("${controller.tvName()} · ${"$host:${info.port}"}", "${controller.tvName()} · ${"$host:${info.port}"}"),
                     color = FoyerTokens.TextMuted,
                     fontSize = FoyerTokens.TileLabelSize,
                 )
@@ -213,12 +213,12 @@ private fun ClosedWindow(newlyPaired: PairedDevice?, onReopen: () -> Unit) {
     val focus = remember { FocusRequester() }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(
-            if (newlyPaired != null) stringResource(R.string.pair_success, newlyPaired.name) else stringResource(R.string.pair_expired),
+            if (newlyPaired != null) tr("Gekoppelt mit ${newlyPaired.name}.", "Paired with ${newlyPaired.name}.") else tr("Der Code ist abgelaufen.", "The code has expired."),
             color = if (newlyPaired != null) FoyerTokens.AccentDefault else FoyerTokens.Text,
             fontSize = 24.sp,
         )
         FoyerButton(
-            stringResource(if (newlyPaired != null) R.string.pair_another else R.string.pair_new_code),
+            if (newlyPaired != null) tr("Weiteres Handy koppeln", "Pair another phone") else tr("Neuen Code anzeigen", "Show a new code"),
             onClick = onReopen,
             modifier = Modifier.focusRequester(focus),
         )
@@ -228,16 +228,16 @@ private fun ClosedWindow(newlyPaired: PairedDevice?, onReopen: () -> Unit) {
 
 @Composable
 private fun DeviceList(devices: List<PairedDevice>, connected: Set<String>, onRemove: (String) -> Unit, modifier: Modifier) {
-    val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, app.foyer.protocol.I18n.locale) }
     Column(
         modifier
             .background(FoyerTokens.Surface, RoundedCornerShape(FoyerTokens.DialogCorner))
             .padding(24.dp),
     ) {
-        Text(stringResource(R.string.pair_devices_title), color = FoyerTokens.Text, fontSize = FoyerTokens.RowTitleSize)
+        Text(tr("Gekoppelte Geräte", "Paired devices"), color = FoyerTokens.Text, fontSize = FoyerTokens.RowTitleSize)
         Spacer(Modifier.height(16.dp))
         if (devices.isEmpty()) {
-            Text(stringResource(R.string.pair_devices_empty), color = FoyerTokens.TextMuted, fontSize = FoyerTokens.TileLabelSize)
+            Text(tr("Noch keine Geräte gekoppelt.", "No devices paired yet."), color = FoyerTokens.TextMuted, fontSize = FoyerTokens.TileLabelSize)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(devices.sortedByDescending { it.pairedAtEpochMs }, key = { it.fingerprint }) { device ->
@@ -258,16 +258,16 @@ private fun DeviceList(devices: List<PairedDevice>, connected: Set<String>, onRe
                                 Spacer(Modifier.width(8.dp))
                                 Box(Modifier.size(8.dp).background(FoyerTokens.AccentDefault, CircleShape))
                                 Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.pair_device_connected), color = FoyerTokens.AccentDefault, fontSize = 12.sp)
+                                Text(tr("verbunden", "connected"), color = FoyerTokens.AccentDefault, fontSize = 12.sp)
                             }
                         }
                         Text(
-                            stringResource(R.string.pair_device_since, dateFormat.format(Date(device.pairedAtEpochMs))),
+                            tr("Gekoppelt am ${dateFormat.format(Date(device.pairedAtEpochMs))}", "Paired on ${dateFormat.format(Date(device.pairedAtEpochMs))}"),
                             color = FoyerTokens.TextMuted,
                             fontSize = 12.sp,
                         )
                     }
-                    FoyerButton(stringResource(R.string.pair_remove), onClick = { onRemove(device.fingerprint) })
+                    FoyerButton(tr("Entfernen", "Remove"), onClick = { onRemove(device.fingerprint) })
                 }
             }
         }
@@ -285,9 +285,9 @@ private fun ConfirmDialog(pending: PendingConfirmation, onAnswer: (Boolean) -> U
                 .widthIn(max = 520.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.pair_confirm_title), color = FoyerTokens.Text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.pair_confirm_device, pending.deviceName), color = FoyerTokens.Text, fontSize = 18.sp)
-            Text(stringResource(R.string.pair_confirm_question), color = FoyerTokens.TextMuted, fontSize = 16.sp)
+            Text(tr("Kopplung bestätigen", "Confirm pairing"), color = FoyerTokens.Text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("„${pending.deviceName}“ möchte sich mit dem Fernseher verbinden.", "\"${pending.deviceName}\" wants to connect to this TV."), color = FoyerTokens.Text, fontSize = 18.sp)
+            Text(tr("Steht dieser Code auf dem Handy?", "Does the phone show this code?"), color = FoyerTokens.TextMuted, fontSize = 16.sp)
             Text(
                 formatCode(pending.checkCode),
                 color = FoyerTokens.AccentDefault,
@@ -299,8 +299,8 @@ private fun ConfirmDialog(pending: PendingConfirmation, onAnswer: (Boolean) -> U
                 softWrap = false,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                FoyerButton(stringResource(R.string.pair_confirm_yes), onClick = { onAnswer(true) }, modifier = Modifier.focusRequester(focus))
-                FoyerButton(stringResource(R.string.pair_confirm_no), onClick = { onAnswer(false) })
+                FoyerButton(tr("Bestätigen", "Confirm"), onClick = { onAnswer(true) }, modifier = Modifier.focusRequester(focus))
+                FoyerButton(tr("Ablehnen", "Decline"), onClick = { onAnswer(false) })
             }
         }
     }

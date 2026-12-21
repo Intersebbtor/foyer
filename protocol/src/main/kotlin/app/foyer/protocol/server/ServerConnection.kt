@@ -9,6 +9,7 @@ import app.foyer.protocol.ErrorCode
 import app.foyer.protocol.FileAcceptBody
 import app.foyer.protocol.FileDoneBody
 import app.foyer.protocol.FileListBody
+import app.foyer.protocol.FileInstallBody
 import app.foyer.protocol.FileNameBody
 import app.foyer.protocol.FileOfferBody
 import app.foyer.protocol.FileStoredBody
@@ -170,21 +171,23 @@ internal class ServerConnection(
         when (request.type) {
             MessageType.HELLO -> hello(request)
             MessageType.PING -> reply(request, MessageType.PING_OK)
-            MessageType.PAIR_REQUEST -> {
-                if (!pairAttempted.compareAndSet(false, true)) {
-                    replyError(request, ErrorCode.busy, "one pairing attempt per connection")
-                    close()
-                    return
-                }
-                val body = EnvelopeCodec.body(request, PairRequestBody.serializer())
-                // Runs concurrently: code pairing waits for the TV user, the reader keeps answering pings.
-                pairJob = scope.launch { pair(request, body) }
-            }
+            MessageType.PAIR_REQUEST -> startPairing(request)
             else -> {
                 replyError(request, ErrorCode.denied, "not paired")
                 close()
             }
         }
+    }
+
+    private fun startPairing(request: Envelope) {
+        if (!pairAttempted.compareAndSet(false, true)) {
+            replyError(request, ErrorCode.busy, "one pairing attempt per connection")
+            close()
+            return
+        }
+        val body = EnvelopeCodec.body(request, PairRequestBody.serializer())
+        // Runs concurrently: code pairing waits for the TV user, the reader keeps answering pings.
+        pairJob = scope.launch { pair(request, body) }
     }
 
     private suspend fun pair(request: Envelope, body: PairRequestBody) {
@@ -233,7 +236,8 @@ internal class ServerConnection(
         when (request.type) {
             MessageType.HELLO -> hello(request)
             MessageType.PING -> reply(request, MessageType.PING_OK)
-            MessageType.PAIR_REQUEST -> replyError(request, ErrorCode.busy, "already paired")
+            // The phone forgot this TV, or the user pairs again to be sure: same rules as for a new phone.
+            MessageType.PAIR_REQUEST -> startPairing(request)
             MessageType.CONFIG_GET ->
                 reply(request, MessageType.CONFIG_OK, ConfigBody.serializer(), ConfigBody(backend.config()))
             MessageType.CONFIG_SET -> {
@@ -282,8 +286,9 @@ internal class ServerConnection(
                 reply(request, MessageType.OK)
             }
             MessageType.FILE_INSTALL -> {
-                val name = safeName(EnvelopeCodec.body(request, FileNameBody.serializer()).name)
-                if (!backend.installFile(name)) throw LinkException(ErrorCode.not_found, "apk not found")
+                val body = EnvelopeCodec.body(request, FileInstallBody.serializer())
+                val name = safeName(body.name)
+                if (!backend.installFile(name, body.whenVisible)) throw LinkException(ErrorCode.not_found, "apk not found")
                 reply(request, MessageType.OK)
             }
             MessageType.FILE_OPEN -> {

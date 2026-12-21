@@ -1,5 +1,6 @@
 package app.foyer.protocol
 
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.model.AppInfo
 import app.foyer.protocol.model.FileTarget
 import app.foyer.protocol.model.InputFocus
@@ -56,6 +57,8 @@ object MessageType {
     const val STREMIO_LOGIN = "stremio.login"
     const val STREMIO_LOGOUT = "stremio.logout"
     const val STREMIO_OPEN = "stremio.open"
+    const val CONTENT_FEEDS = "content.feeds"
+    const val CONTENT_FEEDS_OK = "content.feeds.ok"
     const val EVENT_INPUT_FOCUS = "event.input.focus"
     const val EVENT_CONFIG_CHANGED = "event.config.changed"
     const val EVENT_INSTALL_STATUS = "event.install.status"
@@ -87,6 +90,9 @@ object MessageType {
 @Serializable data class FileStoredBody(val file: ReceivedFile)
 @Serializable data class FileListBody(val files: List<ReceivedFile>)
 @Serializable data class FileNameBody(val name: String)
+/** [whenVisible]: do not cover what is playing, ask once Foyer is on screen. TVs before 1.1 ignore it. */
+@Serializable data class FileInstallBody(val name: String, val whenVisible: Boolean = false)
+@Serializable data class ContentFeedsBody(val feeds: List<AppFeed>)
 @Serializable data class SystemInfoBody(val info: SystemInfo)
 @Serializable data class ConfigChangedBody(val revision: Long)
 @Serializable data class InputFocusBody(val focus: InputFocus)

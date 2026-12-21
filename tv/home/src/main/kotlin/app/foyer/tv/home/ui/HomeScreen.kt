@@ -80,19 +80,21 @@ fun HomeScreen(state: HomeState, onOpenSettings: () -> Unit, onLaunchFailed: (St
     val apps by FoyerGraph.appCatalog.apps.collectAsStateWithLifecycle()
     val content = remember { HomeModule.content }
     val contentRows by content.rows.collectAsStateWithLifecycle()
+    val feeds by content.feeds.collectAsStateWithLifecycle()
     val availability by content.availability.collectAsStateWithLifecycle()
     val connected by FoyerGraph.link.connectedDevices.collectAsStateWithLifecycle()
     val stremioItems by FoyerGraph.stremio.continueWatching.collectAsStateWithLifecycle()
     val stremioStatus by FoyerGraph.stremio.status.collectAsStateWithLifecycle()
     val stremioPackage = stremioStatus.packageName
-    val rows = remember(config, apps, contentRows, availability, stremioItems, stremioPackage) {
-        buildHomeRows(config, apps, contentRows, availability == ContentAvailability.AVAILABLE, stremioItems, stremioPackage)
+    val rows = remember(config, apps, contentRows, feeds, availability, stremioItems, stremioPackage) {
+        val own = stremioPackage?.let { mapOf(it to stremioItems) }.orEmpty()
+        buildHomeRows(config, apps, contentRows, availability == ContentAvailability.AVAILABLE, feeds, own)
     }
     val scope = rememberCoroutineScope()
     val gearRequester = remember { FocusRequester() }
 
     val minimal = config.layout == HomeLayout.MINIMAL
-    // Both layouts follow the configured order (PO: Stremio above favorites must stay there).
+    // Both layouts follow the configured order (PO: a content row above the favorites must stay there).
     val shown = rows
     val latestRows by rememberUpdatedState(shown)
     val gearModifier = Modifier
@@ -321,7 +323,7 @@ private fun HomeRowView(row: HomeRow, state: HomeState, shown: Set<String>, posi
                     }
                     is ContentEntry -> ContentTile(
                         item = item.item,
-                        onClick = { openContent(row, item.item) },
+                        onClick = { openContent(item.item) },
                         onLongClick = { state.menu = MenuTarget.Content(item.item, row) },
                         onFocus = onFocus,
                         modifier = Modifier.animateItem(),
@@ -345,7 +347,7 @@ private fun EmptyRowHint(row: HomeRow) {
     )
 }
 
-internal const val ROW_MOVE_HINT = "▲ ▼ verschieben · OK ablegen · Zurück abbrechen"
+internal val ROW_MOVE_HINT get() = tr("▲ ▼ verschieben · OK ablegen · Zurück abbrechen", "▲ ▼ move · OK to drop · Back to cancel")
 
 internal fun HomeState.startRowMove(configRowId: String, config: LauncherConfig) {
     moving = null
@@ -431,8 +433,9 @@ private fun Modifier.fadingEdges() = this
         )
     }
 
-/** Opens a content item with the source its row came from (one place to extend for new sources). */
-internal fun openContent(row: HomeRow, item: app.foyer.tv.core.ContentItem): Boolean = when (row.kind) {
-    RowKind.STREMIO -> FoyerGraph.stremio.open(item) || HomeModule.content.open(item)
-    else -> HomeModule.content.open(item)
+/** Opens a content item. Apps with an integration of their own get the first try. */
+internal fun openContent(item: app.foyer.tv.core.ContentItem): Boolean {
+    val stremio = FoyerGraph.stremio
+    if (item.packageName == stremio.status.value.packageName && stremio.open(item)) return true
+    return HomeModule.content.open(item)
 }

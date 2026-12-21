@@ -44,8 +44,12 @@ class TvContentRowsSource(
     private val _rows = MutableStateFlow<List<ContentRow>>(emptyList())
     override val rows: StateFlow<List<ContentRow>> = _rows.asStateFlow()
 
+    private val _feeds = MutableStateFlow<List<ContentRow>>(emptyList())
+    override val feeds: StateFlow<List<ContentRow>> = _feeds.asStateFlow()
+
     /** All rows as published, before the user's config is applied. */
     private var allRows: List<ContentRow> = emptyList()
+    private var allFeeds: List<ContentRow> = emptyList()
     private var config: ContentRowsConfig = ContentRowsConfig()
 
     private val handler = Handler(Looper.getMainLooper())
@@ -73,6 +77,7 @@ class TvContentRowsSource(
     }
 
     private fun publish() {
+        _feeds.value = allFeeds
         _rows.value = applyConfig(allRows, config)
     }
 
@@ -84,10 +89,12 @@ class TvContentRowsSource(
                 !supported -> {
                     _availability.value = ContentAvailability.NOT_SUPPORTED
                     allRows = emptyList()
+                    allFeeds = emptyList()
                 }
                 !granted -> {
                     _availability.value = ContentAvailability.NO_PERMISSION
                     allRows = emptyList()
+                    allFeeds = emptyList()
                 }
                 else -> {
                     ensureObserving()
@@ -98,14 +105,16 @@ class TvContentRowsSource(
                         null
                     } catch (e: RuntimeException) {
                         Log.w(TAG, "query failed: $e")
-                        allRows // keep the last good data
+                        Loaded(allRows, allFeeds) // keep the last good data
                     }
                     if (loaded == null) {
                         _availability.value = ContentAvailability.NO_PERMISSION
                         allRows = emptyList()
+                        allFeeds = emptyList()
                     } else {
                         _availability.value = ContentAvailability.AVAILABLE
-                        allRows = loaded
+                        allRows = loaded.rows
+                        allFeeds = loaded.feeds
                     }
                 }
             }
@@ -149,11 +158,15 @@ class TvContentRowsSource(
 
     // ---- provider queries (IO thread) ----
 
-    private fun load(): List<ContentRow> {
-        val result = ArrayList<ContentRow>()
-        watchNextRow(loadWatchNext())?.let { result += it }
-        result += loadChannelRows()
-        return result
+    private class Loaded(val rows: List<ContentRow>, val feeds: List<ContentRow>)
+
+    private fun load(): Loaded {
+        val watchNext = loadWatchNext()
+        val channels = loadChannelRows()
+        return Loaded(
+            rows = listOfNotNull(watchNextRow(watchNext)) + channels,
+            feeds = channels + watchNextPerApp(watchNext),
+        )
     }
 
     /**
@@ -201,7 +214,7 @@ class TvContentRowsSource(
             TvContract.WatchNextPrograms.CONTENT_URI,
             PROGRAM_COLUMNS + TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS,
         ) { c -> items += c.getLong(COL_ENGAGEMENT) to c.toItem(c.getString(COL_PACKAGE) ?: "", "w") }
-        return items.sortedByDescending { it.first }.take(MAX_ITEMS_PER_ROW).map { it.second }
+        return items.sortedByDescending { it.first }.map { it.second }
     }
 
     private fun Cursor.toItem(packageName: String, idPrefix: String): ContentItem {

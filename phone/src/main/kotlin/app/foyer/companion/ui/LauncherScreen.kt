@@ -95,7 +95,9 @@ import androidx.compose.ui.unit.dp
 import app.foyer.companion.AppViewModel
 import app.foyer.companion.Conn
 import app.foyer.companion.config.ConfigEditor
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.model.AppInfo
+import app.foyer.protocol.model.isFeedRow
 import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.RowConfig
 import app.foyer.protocol.model.RowKind
@@ -211,6 +213,7 @@ private fun RowsEditor(vm: AppViewModel, config: LauncherConfig, apps: List<AppI
     var sheetApp by remember { mutableStateOf<AppInfo?>(null) }
     var renameRow by remember { mutableStateOf<RowConfig?>(null) }
     var addingRow by remember { mutableStateOf(false) }
+    var addingFeed by remember { mutableStateOf(false) }
     var deleteRow by remember { mutableStateOf<RowConfig?>(null) }
 
     val rowApps = config.rows.associate { it.id to ConfigEditor.appsOfRow(config, it, apps) }
@@ -273,6 +276,9 @@ private fun RowsEditor(vm: AppViewModel, config: LauncherConfig, apps: List<AppI
             }
             OutlinedButton({ addingRow = true }, Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(tr("Reihe hinzufügen", "Add row"))
+            }
+            OutlinedButton({ addingFeed = true }, Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
+                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(tr("Zeile einer App hinzufügen", "Add row for one app"))
             }
 
             if (hidden.isNotEmpty()) {
@@ -338,6 +344,7 @@ private fun RowsEditor(vm: AppViewModel, config: LauncherConfig, apps: List<AppI
 
     sheetApp?.let { app -> AppSheet(vm, config, app) { sheetApp = null } }
 
+    if (addingFeed) FeedSheet(vm, config) { addingFeed = false }
     if (addingRow) TitleDialog(tr("Neue Reihe", "New row"), "", tr("Anlegen", "Create"), { addingRow = false }) { title ->
         addingRow = false; vm.editConfig { ConfigEditor.addCategory(it, title) }
     }
@@ -350,10 +357,33 @@ private fun RowsEditor(vm: AppViewModel, config: LauncherConfig, apps: List<AppI
         AlertDialog(
             onDismissRequest = { deleteRow = null },
             title = { Text(tr("Reihe „${row.title}“ löschen?", "Delete row \"${row.title}\"?")) },
-            text = { Text(tr("Die Apps bleiben erhalten und erscheinen wieder unter „Alle Apps“.", "The apps stay and appear under \"All apps\" again.")) },
+            text = { Text(if (row.isFeedRow) tr("Die Titel erscheinen wieder bei den Zeilen aller Apps.", "The titles appear among the rows of all apps again.") else tr("Die Apps bleiben erhalten und erscheinen wieder unter „Alle Apps“.", "The apps stay and appear under \"All apps\" again.")) },
             confirmButton = { TextButton({ deleteRow = null; vm.editConfig { ConfigEditor.deleteRow(it, row.id) } }) { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton({ deleteRow = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
+    }
+}
+
+/** Every list of titles any app on the TV offers. Picking one gives it a row of its own. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FeedSheet(vm: AppViewModel, config: LauncherConfig, onDismiss: () -> Unit) {
+    val feeds by androidx.compose.runtime.produceState<Result<List<AppFeed>>?>(null) { value = vm.contentFeeds() }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Text(tr("Zeile einer App", "Row for one app"), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
+            Text(
+                tr("Das bieten deine Apps am Fernseher gerade an. Fehlt eine App, öffne sie dort einmal.", "What your apps on the TV offer right now. If an app is missing, open it there once."),
+                Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val open = feeds?.getOrNull()?.filter { f -> config.rows.none { it.id == f.rowId && it.visible } }
+            when {
+                feeds == null -> BusyBox(tr("Lade …", "Loading …"))
+                open == null -> Text(tr("Das kann erst Foyer 1.1 am Fernseher. Aktualisiere ihn unter „Fernseher“.", "This needs Foyer 1.1 on the TV. Update it under \"TV\"."), Modifier.padding(20.dp))
+                open.isEmpty() -> Text(tr("Gerade bietet keine weitere App etwas an.", "No other app offers anything right now."), Modifier.padding(20.dp))
+                else -> open.forEach { feed -> SheetAction(feed.rowTitle) { vm.editConfig { ConfigEditor.addFeedRow(it, feed) }; onDismiss() } }
+            }
+        }
     }
 }
 
@@ -401,8 +431,7 @@ private fun RowCard(
                             RowKind.FAVORITES -> tr("Große Kacheln ganz oben", "Large tiles at the top")
                             RowKind.CATEGORY -> tr("Eigene Reihe", "Your own row")
                             RowKind.ALL_APPS -> tr("Alle übrigen Apps", "All other apps")
-                            RowKind.STREMIO -> "Stremio"
-                            else -> tr("Inhalte anderer Apps", "Content from other apps")
+                            else -> if (row.isFeedRow) tr("Titel einer App", "Titles from one app") else tr("Inhalte anderer Apps", "Content from other apps")
                         } + if (row.visible) "" else tr(" · ausgeblendet", " · hidden"),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -418,7 +447,7 @@ private fun RowCard(
                             leadingIcon = { Icon(if (row.visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, null) },
                             onClick = { menu = false; vm.editConfig { ConfigEditor.setRowVisible(it, row.id, !row.visible) } },
                         )
-                        if (row.kind == RowKind.CATEGORY) {
+                        if (row.kind == RowKind.CATEGORY || row.isFeedRow) {
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
                         }
@@ -427,12 +456,12 @@ private fun RowCard(
             }
             Box(Modifier.padding(end = 12.dp).alpha(if (row.visible) 1f else 0.5f)) {
                 when {
-                    row.kind == RowKind.STREMIO -> Text(
-                        tr("Zeigt deine Stremio-Titel zum Weiterschauen, groß als Bühne. Konto verknüpfen unter „Fernseher“.", "Shows your Stremio titles to continue watching, large. Link your account under \"TV\"."),
+                    row.isFeedRow -> Text(
+                        tr("Zeigt, was diese App dem Fernseher anbietet. Ohne Angebot bleibt die Zeile unsichtbar.", "Shows what this app offers to the TV. With nothing on offer, the row stays invisible."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     !(row.kind == RowKind.FAVORITES || row.kind == RowKind.CATEGORY || row.kind == RowKind.ALL_APPS) -> Text(
-                        tr("Zeigt „Weiterschauen“ und Empfehlungen anderer Apps. Pro App einstellbar unter „Aussehen“.", "Shows \"continue watching\" and recommendations from other apps. Per app under \"Look\"."),
+                        tr("Zeigt „Weiterschauen“ und Empfehlungen aller Apps ohne eigene Zeile. Pro App einstellbar unter „Aussehen“.", "Shows \"continue watching\" and recommendations from all apps without a row of their own. Per app under \"Look\"."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     apps.isEmpty() -> Text(
@@ -636,7 +665,7 @@ private fun RedditEditor(config: LauncherConfig, edit: DraftEdit) {
             clientId, { v -> clientId = v.take(40); if (idValid || clientId.isBlank()) edit { ConfigEditor.setRedditClientId(it, clientId) } }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(tr("Reddit-App-Kennung", "Reddit app ID")) },
             isError = !idValid,
-            supportingText = { Text(if (!idValid) tr("Ungültige Kennung", "Invalid ID") else tr("Steht bei reddit.com/prefs/apps unter dem App-Namen. Leer = Wikimedia-Fotos.", "Shown at reddit.com/prefs/apps under the app name. Empty = Wikimedia photos.")) },
+            supportingText = { Text(if (!idValid) tr("Ungültige Kennung", "Invalid ID") else tr("Woher du sie bekommst, steht in der Anleitung auf GitHub. Leer = Wikimedia-Fotos.", "The guide on GitHub shows how to get it. Empty = Wikimedia photos.")) },
         )
         RotateChoices(config, edit)
         Text(tr("Nur Querformat, keine NSFW-Beiträge. Ohne Kennung oder wenn Reddit nicht antwortet, zeigt der Fernseher Wikimedia-Fotos zu deinen Themen.", "Landscape only, no NSFW posts. Without an ID, or when Reddit does not answer, the TV shows Wikimedia photos for your themes."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))

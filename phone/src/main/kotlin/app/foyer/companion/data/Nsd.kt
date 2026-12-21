@@ -11,8 +11,11 @@ import kotlinx.coroutines.flow.callbackFlow
 /** A TV found on the network. [fingerprintPrefix] is the first 16 chars announced in the TXT record. */
 data class DiscoveredTv(val name: String, val host: String, val port: Int, val fingerprintPrefix: String?)
 
-/** Finds Foyer TVs via NSD (`_foyer._tcp`). Emits the full list on every change. */
-fun discoverTvs(context: Context): Flow<List<DiscoveredTv>> = callbackFlow {
+/** Every Android TV announces its remote service under its friendly name, with or without Foyer. */
+const val ANDROID_TV_SERVICE_TYPE = "_androidtvremote2._tcp"
+
+/** Finds TVs via NSD, by default Foyer ones (`_foyer._tcp`). Emits the full list on every change. */
+fun discoverTvs(context: Context, type: String = FoyerLink.NSD_SERVICE_TYPE): Flow<List<DiscoveredTv>> = callbackFlow {
     val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     val found = LinkedHashMap<String, DiscoveredTv>()
     val queue = ArrayDeque<NsdServiceInfo>()
@@ -32,7 +35,7 @@ fun discoverTvs(context: Context): Flow<List<DiscoveredTv>> = callbackFlow {
 
             override fun onServiceResolved(info: NsdServiceInfo) {
                 synchronized(found) {
-                    val host = info.host?.hostAddress
+                    val host = ipv4(info)
                     if (host != null) {
                         val fp = info.attributes["fp"]?.toString(Charsets.UTF_8)
                         found[info.serviceName] = DiscoveredTv(info.serviceName, host, info.port, fp)
@@ -58,6 +61,13 @@ fun discoverTvs(context: Context): Flow<List<DiscoveredTv>> = callbackFlow {
         }
     }
     trySend(emptyList())
-    nsd.discoverServices(FoyerLink.NSD_SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+    nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
     awaitClose { runCatching { nsd.stopServiceDiscovery(listener) } }
+}
+
+/** Prefers an IPv4 address: easy to read, no scope ids. */
+@Suppress("DEPRECATION")
+private fun ipv4(info: NsdServiceInfo): String? {
+    val all = if (android.os.Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
+    return (all.firstOrNull { it is java.net.Inet4Address } ?: all.firstOrNull())?.hostAddress
 }

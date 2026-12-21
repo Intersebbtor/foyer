@@ -44,12 +44,18 @@ class FoyerTvConnector(
     override suspend fun pairWithQr(uri: PairingUri, deviceName: String): PairedTv {
         val connection = ClientConnection.open(identity, uri.host, uri.port, pin = uri.fingerprint, options = options)
         try {
-            hello(connection, deviceName)
+            val hello = hello(connection, deviceName)
             val proof = LinkCrypto.qrProof(uri.secret, connection.tvFingerprint, identity.fingerprint)
-            val response = connection.request(
-                MessageType.PAIR_REQUEST,
-                EnvelopeCodec.json.encodeToJsonElement(PairRequestBody.serializer(), PairRequestBody(deviceName, PairMethod.qr, proof)),
-            )
+            val response = try {
+                connection.request(
+                    MessageType.PAIR_REQUEST,
+                    EnvelopeCodec.json.encodeToJsonElement(PairRequestBody.serializer(), PairRequestBody(deviceName, PairMethod.qr, proof)),
+                )
+            } catch (e: LinkException) {
+                // Foyer TV 1.0 answers like this when it still knows this phone. The TV's certificate is pinned, so that is fine.
+                if (e.code != ErrorCode.busy || e.message != "already paired") throw e
+                return PairedTv(name = hello.tvName, host = uri.host, port = uri.port, fingerprint = connection.tvFingerprint)
+            }
             val ok = EnvelopeCodec.body(response, PairOkBody.serializer())
             return PairedTv(name = ok.tvName, host = uri.host, port = uri.port, fingerprint = connection.tvFingerprint)
         } finally {

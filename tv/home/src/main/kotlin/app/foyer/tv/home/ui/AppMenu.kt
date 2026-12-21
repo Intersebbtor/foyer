@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
+import app.foyer.protocol.model.AppFeed
 import app.foyer.protocol.model.LauncherConfig
 import app.foyer.protocol.model.RowKind
 import app.foyer.tv.core.FoyerGraph
@@ -128,8 +129,12 @@ fun AppMenu(
         is MenuTarget.Content -> {
             val item = target.item
             val list = ArrayList<MenuAction>()
-            list += MenuAction(tr("Öffnen", "Open")) { openContent(target.row, item); onDismiss() }
-            if (item.packageName.isNotEmpty()) {
+            list += MenuAction(tr("Öffnen", "Open")) { openContent(item); onDismiss() }
+            if (AppFeed.parse(target.row.configRowId) != null) {
+                list += MenuAction(tr("Diese Zeile ausblenden", "Hide this row"), tr("in den Einstellungen wieder einblenden", "show again in the settings")) {
+                    edit { ConfigOps.setRowVisible(it, target.row.configRowId, false) }; onDismiss()
+                }
+            } else if (item.packageName.isNotEmpty()) {
                 list += MenuAction(tr("Diese Zeilen ausblenden", "Hide these rows"), tr("pro App, in den Einstellungen änderbar", "per app, can be changed in the settings")) {
                     edit { ConfigOps.setContentShown(it, item.packageName, false) }; onDismiss()
                 }
@@ -137,7 +142,7 @@ fun AppMenu(
             val r = target.row
             list += MenuAction(
                 tr("Reihe verschieben", "Move row"),
-                if (r.kind == RowKind.CONTENT) tr("alle App-Inhalts-Reihen zusammen, mit ▲ ▼", "all app content rows together, with ▲ ▼") else tr("„${r.title}“ mit ▲ ▼", "\"${r.title}\" with ▲ ▼"),
+                if (AppFeed.parse(r.configRowId) == null) tr("alle App-Inhalts-Reihen zusammen, mit ▲ ▼", "all app content rows together, with ▲ ▼") else tr("„${r.title}“ mit ▲ ▼", "\"${r.title}\" with ▲ ▼"),
             ) { onStartRowMove(r.configRowId); onDismiss() }
             Triple(item.title, target.row.title, list)
         }

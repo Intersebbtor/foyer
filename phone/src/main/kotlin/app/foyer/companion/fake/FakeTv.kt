@@ -252,7 +252,13 @@ class FakeTvSession(override val tv: PairedTv) : TvSession {
         if (!FakeTvWorld.files.removeAll { it.name == name }) throw LinkException(ErrorCode.not_found, name)
     }
 
-    override suspend fun installFile(name: String) {
+    override suspend fun contentFeeds(): List<app.foyer.protocol.model.AppFeed> { latency(); return listOf(
+        app.foyer.protocol.model.AppFeed("com.netflix.ninja", "Netflix", "Netflix", "Netflix", 15),
+        app.foyer.protocol.model.AppFeed("com.disney.disneyplus", "@continue", "Disney+", tr("Weiterschauen", "Continue watching"), 8),
+        app.foyer.protocol.model.AppFeed("com.spotify.tv.android", "Spotify", "Spotify", "Spotify", 12),
+    ) }
+
+    override suspend fun installFile(name: String, whenVisible: Boolean) {
         latency()
         val file = FakeTvWorld.files.firstOrNull { it.name == name } ?: throw LinkException(ErrorCode.not_found, name)
         if (!file.isApk) throw LinkException(ErrorCode.unsupported, tr("Keine APK", "Not an APK"))

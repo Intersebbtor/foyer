@@ -7,7 +7,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.core.content.ContextCompat
+import app.foyer.protocol.server.PairingState
 import app.foyer.tv.core.FoyerGraph
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Registers this module's implementations in [FoyerGraph]. Called from FoyerApplication. */
 object LinkModule {
@@ -36,6 +40,21 @@ object LinkModule {
         Log.w(LinkController.TAG, "link service start deferred: ${e.javaClass.simpleName}")
         false
     }
+
+    /**
+     * Opens a pairing window that only the phone with [phoneFingerprint] can use and returns its
+     * pairing link. Null if the link server does not come up in time. For the setup over adb.
+     */
+    suspend fun pairingLinkFor(phoneFingerprint: String): String? {
+        val c = controller ?: return null
+        startService(c.context)
+        withTimeoutOrNull(SERVER_WAIT_MS) { c.serverInfo.filterNotNull().first() } ?: return null
+        c.pairing.open(onlyPeer = phoneFingerprint)
+        val open = c.pairing.state.value as? PairingState.Open ?: return null
+        return c.pairingUri(open.secret, fallbackHost = "127.0.0.1")
+    }
+
+    private const val SERVER_WAIT_MS = 8_000L
 
     private object StartOnActivity : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {

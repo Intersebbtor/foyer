@@ -87,7 +87,7 @@ class FakeBackend : TvBackend {
 
     override fun files(): List<ReceivedFile> = stored.toList()
     override suspend fun deleteFile(name: String) = stored.removeIf { it.name == name }
-    override suspend fun installFile(name: String): Boolean {
+    override suspend fun installFile(name: String, whenVisible: Boolean): Boolean {
         if (stored.none { it.name == name && it.isApk }) return false
         throw SecurityException("install not allowed")
     }

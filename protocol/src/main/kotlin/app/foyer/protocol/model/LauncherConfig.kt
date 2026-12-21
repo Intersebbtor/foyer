@@ -34,10 +34,17 @@ data class LauncherConfig(
     /** TV UI language. The phone app has its own setting. */
     val language: app.foyer.protocol.AppLanguage = app.foyer.protocol.AppLanguage.SYSTEM,
 ) {
+    /** Foyer 1.0 had a special row for Stremio; now it is a feed row like for any other app, or gone without Stremio. */
+    fun migrated(stremioInstalled: Boolean = true): LauncherConfig {
+        if (rows.none { it.kind == RowKind.STREMIO }) return this
+        val id = AppFeed.rowId("com.stremio.one", AppFeed.CONTINUE)
+        if (!stremioInstalled) return copy(rows = rows.filterNot { it.kind == RowKind.STREMIO })
+        return copy(rows = rows.map { if (it.kind == RowKind.STREMIO) it.copy(id = id, kind = RowKind.CONTENT) else it }.distinctBy { it.id })
+    }
+
     companion object {
         fun defaultRows() = listOf(
             RowConfig(id = "favorites", title = tr("Favoriten", "Favorites"), kind = RowKind.FAVORITES),
-            RowConfig(id = "stremio", title = "Stremio", kind = RowKind.STREMIO),
             RowConfig(id = "all", title = tr("Alle Apps", "All apps"), kind = RowKind.ALL_APPS),
             RowConfig(id = "content", title = tr("Weiterschauen", "Continue watching"), kind = RowKind.CONTENT),
         )
@@ -50,11 +57,14 @@ enum class RowKind {
     FAVORITES,
     /** User-defined category with an ordered package list. */
     CATEGORY,
-    /** Preview channels / watch-next from other apps. */
+    /**
+     * Titles from other apps. With an [AppFeed.rowId] as id: exactly that feed of that app.
+     * With any other id: the shared rows of all apps that have no row of their own.
+     */
     CONTENT,
     /** Every launchable app not hidden and not placed elsewhere. */
     ALL_APPS,
-    /** Stremio continue-watching (local Watch Next, plus account library if linked). */
+    /** Only in configs from Foyer 1.0. The TV turns it into a normal feed row, see [LauncherConfig.migrated]. */
     STREMIO,
 }
 

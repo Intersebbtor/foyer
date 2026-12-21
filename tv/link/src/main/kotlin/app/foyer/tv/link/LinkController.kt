@@ -65,8 +65,11 @@ internal class LinkController(val context: Context, graph: FoyerGraph) : LinkSer
     override fun pairingIntent(context: Context): Intent = Intent(context, PairingActivity::class.java)
 
     override suspend fun unpair(fingerprint: String) {
-        withContext(Dispatchers.IO) { store.remove(fingerprint) }
-        server?.disconnect(fingerprint)
+        // Closing a TLS socket writes to the network, so it must not run on the main thread.
+        withContext(Dispatchers.IO) {
+            store.remove(fingerprint)
+            server?.disconnect(fingerprint)
+        }
     }
 
     fun tvName(): String = backend.tvName()

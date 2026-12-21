@@ -15,8 +15,8 @@ android {
         applicationId = "app.foyer.companion"
         minSdk = 29
         targetSdk = 36
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 122
+        versionName = "1.2.0"
     }
     signingConfigs {
         // Release key from keystore.properties (not in git). Without it, or with -PfoyerSigning=debug, the debug key signs.

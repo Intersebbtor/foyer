@@ -16,6 +16,7 @@ object FoyerGraph {
     var remoteInput: RemoteInput = Stubs.Input
     var fileInbox: FileInbox = Stubs.Inbox
     var apkInstaller: ApkInstaller = Stubs.Installer
+    var selfUpdate: SelfUpdate = NoSelfUpdate
     var contentRows: ContentRowsSource = Stubs.Content
     var link: LinkService = Stubs.Link
     var stremio: StremioService = Stubs.Stremio

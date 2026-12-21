@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.foyer.tv.core.FoyerTokens
+import kotlinx.coroutines.flow.collectLatest
 
 val EaseOut = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
@@ -53,11 +55,11 @@ class FocusState {
 @Composable
 fun rememberFocusState(): FocusState {
     val state = remember { FocusState() }
-    LaunchedEffect(state.focused) {
-        state.progress.animateTo(
-            if (state.focused) 1f else 0f,
-            tween(FoyerTokens.FOCUS_ANIM_MS, easing = EaseOut),
-        )
+    // Observed as a flow: focus that comes and goes before the first frame must not leave a lit item behind.
+    LaunchedEffect(state) {
+        snapshotFlow { state.focused }.collectLatest {
+            state.progress.animateTo(if (it) 1f else 0f, tween(FoyerTokens.FOCUS_ANIM_MS, easing = EaseOut))
+        }
     }
     return state
 }

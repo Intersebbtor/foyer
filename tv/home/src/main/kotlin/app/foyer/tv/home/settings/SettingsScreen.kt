@@ -76,6 +76,7 @@ enum class Section(private val titleText: () -> String, private val summaryText:
 @Composable
 fun SettingsScreen(onClose: () -> Unit) {
     val config by FoyerGraph.configStore.config.collectAsStateWithLifecycle()
+    val update by FoyerGraph.selfUpdate.offer.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(Section.ROWS) }
     var contentFocused by remember { mutableStateOf(false) }
     val navRequesters = remember { Section.entries.associateWith { FocusRequester() } }
@@ -103,6 +104,9 @@ fun SettingsScreen(onClose: () -> Unit) {
                         Modifier.focusRestorer(navRequesters.getValue(section)),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        update?.let {
+                            LinkItem(tr("Update auf ${it.version}", "Update to ${it.version}"), LocalAccent.current, FoyerGraph.selfUpdate::installNow)
+                        }
                         for (s in Section.entries) {
                             NavItem(
                                 section = s,
@@ -196,7 +200,7 @@ private fun NavItem(section: Section, selected: Boolean, modifier: Modifier, onF
 
 /** Nav-styled entry that opens something outside Foyer instead of a section. */
 @Composable
-private fun LinkItem(title: String, onClick: () -> Unit) {
+private fun LinkItem(title: String, color: Color = FoyerTokens.TextMuted, onClick: () -> Unit) {
     val focus = rememberFocusState()
     Row(
         Modifier
@@ -208,7 +212,7 @@ private fun LinkItem(title: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(17.dp))
-        Text(title, style = FoyerType.Label.copy(color = if (focus.focused) FoyerTokens.Text else FoyerTokens.TextMuted))
+        Text(title, style = FoyerType.Label.copy(color = if (focus.focused) FoyerTokens.Text else color))
     }
 }
 

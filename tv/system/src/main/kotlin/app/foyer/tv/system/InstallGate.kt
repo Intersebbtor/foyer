@@ -1,4 +1,4 @@
-package app.foyer.tv.link
+package app.foyer.tv.system
 
 import android.app.Activity
 import android.app.Application
@@ -24,6 +24,10 @@ internal class InstallGate(private val context: Context, private val installer: 
     private var visible = false
     private var pending: String? = null
     private var askedForPermission = false
+
+    /** False if the TV has no screen for this permission. */
+    var settingOpened = false
+        private set
 
     init { (context as? Application)?.registerActivityLifecycleCallbacks(this) }
 
@@ -51,7 +55,7 @@ internal class InstallGate(private val context: Context, private val installer: 
 
     private fun askForPermission() {
         askedForPermission = true
-        runCatching { context.startActivity(installer().permissionSettingsIntent()) }
+        settingOpened = runCatching { context.startActivity(installer().permissionSettingsIntent()) }.isSuccess
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}

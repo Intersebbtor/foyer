@@ -8,7 +8,9 @@ object SystemModule {
         val context = graph.appContext
         val inbox = InboxStore(context)
         graph.fileInbox = inbox
-        graph.apkInstaller = ApkInstallerImpl(context, inbox)
+        val installer = ApkInstallerImpl(context, inbox) { graph.link.pairedDevices.value.isNotEmpty() }
+        graph.apkInstaller = installer
+        graph.selfUpdate = installer.selfUpdate
         graph.homeTakeover = HomeTakeoverImpl(context)
         graph.remoteInput = RemoteInputImpl()
     }

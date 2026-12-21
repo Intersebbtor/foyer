@@ -90,6 +90,7 @@ fun HomeScreen(state: HomeState, onOpenSettings: () -> Unit, onLaunchFailed: (St
         val own = stremioPackage?.let { mapOf(it to stremioItems) }.orEmpty()
         buildHomeRows(config, apps, contentRows, availability == ContentAvailability.AVAILABLE, feeds, own)
     }
+    val update by FoyerGraph.selfUpdate.offer.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val gearRequester = remember { FocusRequester() }
 
@@ -120,6 +121,8 @@ fun HomeScreen(state: HomeState, onOpenSettings: () -> Unit, onLaunchFailed: (St
                 onStartRowMove = { rowId -> state.startRowMove(rowId, config) },
             )
         }
+        update?.takeIf { it.ask && !it.running && state.menu == null && state.moving == null && state.movingRow == null }
+            ?.let { UpdateDialog(it) }
     }
 
     // "Verschieben" in settings: focus that row and start row move mode once it is on screen.

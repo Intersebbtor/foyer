@@ -75,7 +75,7 @@ fun DevicesScreen(vm: AppViewModel) {
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(tr("Update für den Fernseher", "Update for the TV"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(if (u.sent) tr("Foyer ${u.to} liegt am Fernseher bereit. Öffne dort Foyer und wähle „Aktualisieren“.", "Foyer ${u.to} is ready on the TV. Open Foyer there and choose \"Update\".")
+                        Text(if (u.sent) tr("Foyer ${u.to} liegt am Fernseher bereit. Bestätige es dort, wenn Foyer fragt.", "Foyer ${u.to} is ready on the TV. Confirm it there when Foyer asks.")
                             else tr("Foyer ${u.from} → ${u.to}. Das Update steckt in dieser App und geht direkt an den Fernseher, ohne Internet.",
                             "Foyer ${u.from} → ${u.to}. The update ships inside this app and goes straight to the TV, no internet needed."),
                             style = MaterialTheme.typography.bodyMedium)

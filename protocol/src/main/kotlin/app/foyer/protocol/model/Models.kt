@@ -45,7 +45,13 @@ data class InputFocus(
 enum class InstallState { PENDING, SUCCESS, FAILURE }
 
 @Serializable
-data class InstallStatus(val name: String, val state: InstallState, val message: String = "")
+data class InstallStatus(
+    val name: String,
+    val state: InstallState,
+    val message: String = "",
+    /** With FAILURE: the user said no on the TV, nothing is broken. */
+    val cancelled: Boolean = false,
+)
 
 @Serializable
 data class SystemInfo(

@@ -87,7 +87,7 @@ Kotlin types: `app.foyer.protocol.Messages.kt` (kotlinx-serialization, class dis
 | `file.done` | P→T | `transferId` | `file.stored`: `ReceivedFile` / `error checksum` |
 | `file.list` | P→T | – | `file.list.ok`: `ReceivedFile[]` |
 | `file.delete` / `file.open` | P→T | `name` | `ok` / `error` |
-| `file.install` | P→T | `name, whenVisible` (optional, default `false`; `true` = the TV asks once Foyer is on screen) | `ok` / `error` (`denied` = permission missing on the TV, it opens the setting) |
+| `file.install` | P→T | `name, whenVisible` (optional, default `false`; `true` = the TV asks once Foyer is on screen) | `ok` / `error` (`denied` = permission missing on the TV, it opens the setting). Since 1.2 a newer Foyer becomes an offer on the TV (now / later) that stays until it is installed; `false` opens Android's dialog at once. `InstallStatus.cancelled` marks a "no" on the TV |
 | `content.feeds` | P→T | – (since 1.1) | `content.feeds.ok`: `AppFeed[]` (`packageName, key, appLabel, title, count`) |
 | `system.info` | P→T | – | `system.info.ok`: `model, androidVersion, freeBytes, accessibilityEnabled, canInstallApks` |
 | `stremio.status` | P→T | – | `stremio.status.ok`: `StremioInfo` |

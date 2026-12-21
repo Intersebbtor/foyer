@@ -15,6 +15,9 @@
         android:supportsRtl="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
+        <!-- Raise to this version's code only if older versions must not go on: their update dialog then has no "Later". -->
+        <meta-data android:name="app.foyer.tv.REQUIRED_BELOW" android:value="0" />
+
         <!-- Setup over adb by the companion. DUMP: held by the adb shell, not by installed apps. -->
         <receiver
             android:name=".SetupReceiver"

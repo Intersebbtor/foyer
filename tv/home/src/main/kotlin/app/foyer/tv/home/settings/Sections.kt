@@ -833,6 +833,14 @@ fun ColumnScope.AboutSection() {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
     SettingItem("Foyer $version", subtitle = tr("Werbefrei. Lokal im Heimnetz. Ohne Konto.", "Ad-free. Local in your home network. No account."))
+    val paired by FoyerGraph.link.pairedDevices.collectAsStateWithLifecycle()
+    val checksGithub by FoyerGraph.selfUpdate.checksGithub.collectAsStateWithLifecycle()
+    if (paired.isEmpty()) {
+        ToggleItem(
+            tr("Updates selbst finden", "Find updates by itself"), checksGithub, FoyerGraph.selfUpdate::setChecksGithub,
+            subtitle = tr("Fragt einmal am Tag bei GitHub nach. Mit gekoppeltem Handy schickt das Handy die Updates.", "Asks GitHub once a day. With a paired phone, the phone sends the updates."),
+        )
+    }
     SettingItem(tr("Einrichtung erneut zeigen", "Show setup again"), subtitle = tr("Bedienungshilfe und Handy-Kopplung", "Accessibility service and phone pairing"), onClick = {
         context.startActivity(Intent(context, OnboardingActivity::class.java))
     })

@@ -72,6 +72,10 @@ class FoyerAccessibilityService : AccessibilityService() {
                 KeyCapture.active,
             ) { list, capturing -> list to capturing }.collect { (list, capturing) -> applyKeyBindings(list, capturing) }
         }
+        if (SelfUpdateImpl.reopen) {
+            SelfUpdateImpl.reopen = false
+            startFoyerHome()
+        }
         // After an update or reboot the stock launcher may already be in front; no window event follows.
         main.postDelayed(::takeOverIfStockInFront, CONNECT_CHECK_MS)
     }

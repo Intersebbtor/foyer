@@ -150,8 +150,8 @@ class AppViewModel(private val ctx: Application) : AndroidViewModel(ctx) {
                 s.installFile(name, whenVisible = auto)
                 updatePrefs.edit().putLong("${s.tv.fingerprint}|$version", System.currentTimeMillis()).apply()
                 _tvUpdate.value = u.copy(sent = true)
-                if (auto) say(tr("Foyer $version liegt am Fernseher bereit. Bestätige das Update dort, sobald Foyer zu sehen ist.", "Foyer $version is ready on the TV. Confirm the update there once Foyer is on screen."))
-                else say(tr("Update ist am Fernseher. Wähle dort „Aktualisieren“.", "The update is on the TV. Choose \"Update\" there."))
+                if (auto) say(tr("Foyer $version liegt am Fernseher bereit. Er fragt dort: jetzt oder später.", "Foyer $version is ready on the TV. It asks there: now or later."))
+                else say(tr("Update ist am Fernseher. Bestätige es dort.", "The update is on the TV. Confirm it there."))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

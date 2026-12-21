@@ -48,7 +48,6 @@ import java.io.OutputStream
  * implementations installed by other modules are always used. UI-affecting calls run on the main thread.
  */
 internal class GraphBackend(private val context: Context, private val graph: FoyerGraph) : TvBackend {
-    private val installGate = InstallGate(context.applicationContext) { graph.apkInstaller }
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override val events: Flow<TvEvent> = merge(
@@ -136,7 +135,7 @@ internal class GraphBackend(private val context: Context, private val graph: Foy
 
     override suspend fun installFile(name: String, whenVisible: Boolean): Boolean {
         if (files().none { it.name == name && it.isApk }) return false
-        installGate.request(name, whenVisible)
+        graph.apkInstaller.request(name, whenVisible)
         return true
     }
 

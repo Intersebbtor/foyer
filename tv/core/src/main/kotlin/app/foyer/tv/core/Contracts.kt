@@ -107,6 +107,12 @@ interface ApkInstaller {
 
     /** Starts a PackageInstaller session for an inbox file; the system shows its confirm dialog. */
     suspend fun install(name: String)
+
+    /**
+     * [install] at the right moment. A newer Foyer becomes a [SelfUpdate] offer; with [whenVisible] nothing
+     * opens before Foyer is on screen. Throws [SecurityException] while Foyer may not install.
+     */
+    suspend fun request(name: String, whenVisible: Boolean) = install(name)
 }
 
 /** Preview channels and watch-next from other apps. */

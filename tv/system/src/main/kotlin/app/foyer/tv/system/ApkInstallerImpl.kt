@@ -25,8 +25,15 @@ internal object InstallEvents {
     val flow = MutableSharedFlow<InstallStatus>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 }
 
-internal class ApkInstallerImpl(private val context: Context, private val store: InboxStore) : ApkInstaller {
+internal class ApkInstallerImpl(private val context: Context, private val store: InboxStore, phonePaired: () -> Boolean) : ApkInstaller {
     override val status: SharedFlow<InstallStatus> = InstallEvents.flow
+
+    private val gate = InstallGate(context) { this }
+    val selfUpdate = SelfUpdateImpl(context, store, gate, phonePaired)
+
+    override suspend fun request(name: String, whenVisible: Boolean) {
+        if (!selfUpdate.take(name, now = !whenVisible)) gate.request(name, whenVisible)
+    }
 
     override fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
@@ -98,7 +105,7 @@ class InstallResultReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS ->
                 InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.SUCCESS, tr("Installiert", "Installed")))
             else ->
-                InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.FAILURE, describe(code, msg)))
+                InstallEvents.flow.tryEmit(InstallStatus(name, InstallState.FAILURE, describe(code, msg), cancelled = code == PackageInstaller.STATUS_FAILURE_ABORTED))
         }
     }
 

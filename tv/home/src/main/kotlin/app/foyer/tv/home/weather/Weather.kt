@@ -1,15 +1,19 @@
 package app.foyer.tv.home.weather
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.SystemClock
 import android.util.Log
 import app.foyer.protocol.model.LauncherConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
@@ -29,7 +33,7 @@ data class WeatherSettings(val latitude: Double, val longitude: Double, val fahr
 }
 
 /**
- * Current weather from Open-Meteo, refreshed every [REFRESH_MS]. No key, no cookies, no redirects,
+ * Current weather from Open-Meteo, refreshed by [WeatherUpdater]. No key, no cookies, no redirects,
  * only the hosts in [WeatherParser.ALLOWED_HOSTS]. Runs only while [configure] gets non-null settings.
  */
 object Weather {
@@ -38,43 +42,43 @@ object Weather {
     private const val CONNECT_TIMEOUT_MS = 5_000
     private const val READ_TIMEOUT_MS = 10_000
     private const val MAX_BYTES = 256L * 1024
-    private const val REFRESH_MS = 30L * 60 * 1000
-    private const val RETRY_MS = 5L * 60 * 1000
-    /** Older than this, a reading is hidden rather than shown as if it were current. */
-    private const val STALE_MS = 3L * 60 * 60 * 1000
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val _current = MutableStateFlow<CurrentWeather?>(null)
-    val current: StateFlow<CurrentWeather?> = _current
+    private val updater = WeatherUpdater(
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        now = SystemClock::elapsedRealtime,
+        fetch = { s -> httpGet(WeatherParser.forecastUrl(s.latitude, s.longitude, s.fahrenheit))?.let(WeatherParser::parseCurrent) },
+    )
+    val current: StateFlow<CurrentWeather?> = updater.current
 
-    private var job: Job? = null
-    private var active: WeatherSettings? = null
+    /** Call on every config change. Starts, restarts or stops the loop. */
+    fun configure(settings: WeatherSettings?) = updater.configure(settings)
 
-    /** Call on every config change. Starts, restarts or stops the loop. Main thread only. */
-    fun configure(settings: WeatherSettings?) {
-        if (settings == active) return
-        active = settings
-        job?.cancel()
-        job = null
-        _current.value = null
-        if (settings != null) job = scope.launch { run(settings) }
-    }
+    /** Call once at app start. Fetches as soon as the network is up or the TV wakes, instead of at the next retry. */
+    fun init(context: Context) {
+        val app = context.applicationContext
+        app.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = updater.refreshIfDue()
+            },
+            IntentFilter(Intent.ACTION_SCREEN_ON),
+        )
+        app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                private var validated = false
 
-    private suspend fun run(s: WeatherSettings) {
-        var lastOk = 0L
-        while (true) { // ends by cancellation in delay()
-            val body = httpGet(WeatherParser.forecastUrl(s.latitude, s.longitude, s.fahrenheit))
-            val reading = body?.let(WeatherParser::parseCurrent)
-            if (reading != null) {
-                _current.value = reading
-                lastOk = System.currentTimeMillis()
-                delay(REFRESH_MS)
-            } else {
-                Log.w(TAG, "no reading, retry in ${RETRY_MS / 60_000} min")
-                if (System.currentTimeMillis() - lastOk > STALE_MS) _current.value = null
-                delay(RETRY_MS)
-            }
-        }
+                override fun onAvailable(network: Network) {
+                    validated = false
+                    updater.refreshIfDue()
+                }
+
+                // Right after onAvailable the first request can still fail; validated means the internet answers.
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    val valid = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    if (valid && !validated) updater.refreshIfDue()
+                    validated = valid
+                }
+            },
+        )
     }
 
     /** Place search for the settings. Empty on no hits or any error. */

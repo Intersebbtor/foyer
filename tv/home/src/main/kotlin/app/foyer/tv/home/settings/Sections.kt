@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,8 +53,10 @@ import app.foyer.protocol.model.KeyPress
 import app.foyer.tv.core.KeyCapture
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import app.foyer.protocol.model.WallpaperConfig
 import app.foyer.protocol.model.WallpaperThemes
@@ -533,16 +536,28 @@ private fun PlaceDialog(onDismiss: () -> Unit) {
     var searching by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val accent = LocalAccent.current
-    val search = {
-        if (text.isNotBlank() && !searching) {
-            searching = true
-            scope.launch {
-                results = app.foyer.tv.home.weather.Weather.searchPlaces(text, if (app.foyer.protocol.I18n.german.value) "de" else "en")
-                searching = false
+    FoyerDialog(tr("Ort für das Wetter", "Place for the weather"), onDismiss, subtitle = tr("Stadt oder Ort, dann Suchen", "City or town, then Search")) { first ->
+        // Read inside the dialog: it has its own window, and with it its own keyboard control.
+        val keyboard = LocalSoftwareKeyboardController.current
+        val firstHit = remember { FocusRequester() }
+        var searches by remember { mutableStateOf(0) }
+        val search = {
+            if (text.isNotBlank() && !searching) {
+                searching = true
+                keyboard?.hide() // it would cover the results
+                scope.launch {
+                    results = app.foyer.tv.home.weather.Weather.searchPlaces(text, if (app.foyer.protocol.I18n.german.value) "de" else "en")
+                    searching = false
+                    searches++
+                }
             }
         }
-    }
-    FoyerDialog(tr("Ort für das Wetter", "Place for the weather"), onDismiss, subtitle = tr("Stadt oder Ort, dann Suchen", "City or town, then Search")) { first ->
+        // After each search: on to the first hit, or back to the text to fix it.
+        LaunchedEffect(searches) {
+            val found = results ?: return@LaunchedEffect
+            runCatching { (if (found.isEmpty()) first else firstHit).requestFocus() }
+            keyboard?.hide() // focusing the text field opens it again
+        }
         BasicTextField(
             value = text,
             onValueChange = { text = it.take(app.foyer.tv.home.weather.WeatherParser.MAX_QUERY_LENGTH) },
@@ -554,6 +569,12 @@ private fun PlaceDialog(onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(first)
+                // OK on the remote brings the keyboard back after a search closed it.
+                .onPreviewKeyEvent { e ->
+                    if (e.key != Key.DirectionCenter) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyUp) keyboard?.show()
+                    true
+                }
                 .clip(RoundedCornerShape(12.dp))
                 .background(FoyerTokens.SurfaceHigh)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
@@ -568,8 +589,8 @@ private fun PlaceDialog(onDismiss: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             if (found.isEmpty()) Note(tr("Nichts gefunden. Anders schreiben oder offline?", "Nothing found. Try another spelling, or are you offline?"))
             Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                found.forEach { place ->
-                    SettingItem(place.label, onClick = {
+                found.forEachIndexed { i, place ->
+                    SettingItem(place.label, Modifier.firstFocus(firstHit, i == 0), onClick = {
                         edit {
                             it.copy(weather = it.weather.copy(enabled = true, place = place.label, latitude = place.latitude, longitude = place.longitude))
                         }

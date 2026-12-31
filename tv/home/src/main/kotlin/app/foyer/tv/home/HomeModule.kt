@@ -69,6 +69,7 @@ object HomeModule {
                 }
             }.distinctUntilChanged().collect { CommonsWallpaper.configure(it) }
         }
+        Weather.init(context)
         // Weather: network only while switched on and a place is picked.
         scope.launch {
             store.config.map { WeatherSettings.from(it) }.distinctUntilChanged().collect { Weather.configure(it) }

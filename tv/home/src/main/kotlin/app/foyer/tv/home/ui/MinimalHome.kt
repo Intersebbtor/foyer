@@ -604,6 +604,7 @@ private fun MinimalHeader(
         ) {
             GearIcon(Color.White.copy(alpha = 0.75f + 0.25f * focus.value), Modifier.size(18.dp))
         }
+        WeatherLabel(FoyerType.Label.copy(fontSize = 20.sp, color = Color.White.copy(alpha = 0.85f), shadow = ShadowText), symbolSize = 18.sp)
         if (showClock) {
             val now = rememberNow()
             Text(

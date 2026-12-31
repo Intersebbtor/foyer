@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,8 +53,10 @@ import app.foyer.protocol.model.KeyPress
 import app.foyer.tv.core.KeyCapture
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import app.foyer.protocol.model.WallpaperConfig
 import app.foyer.protocol.model.WallpaperThemes
@@ -496,6 +499,107 @@ fun ColumnScope.LookSection(config: LauncherConfig) {
     }
     Group(tr("Startbildschirm", "Home screen"))
     ToggleItem(tr("Uhrzeit anzeigen", "Show time"), config.showClock, { v -> edit { it.copy(showClock = v) } })
+    WeatherBlock(config)
+}
+
+// ---- Weather ----
+
+@Composable
+private fun ColumnScope.WeatherBlock(config: LauncherConfig) {
+    val w = config.weather
+    var picking by remember { mutableStateOf(false) }
+    ToggleItem(
+        tr("Wetter anzeigen", "Show weather"),
+        w.enabled,
+        { v ->
+            edit { it.copy(weather = it.weather.copy(enabled = v)) }
+            if (v && !w.hasPlace) picking = true
+        },
+        subtitle = tr("Neben der Uhr, von Open-Meteo. Kein Konto nötig", "Next to the clock, from Open-Meteo. No account needed"),
+    )
+    if (w.enabled) {
+        SettingItem(
+            tr("Ort", "Place"),
+            subtitle = if (w.hasPlace) w.place else tr("Noch kein Ort gewählt", "No place picked yet"),
+            onClick = { picking = true },
+        )
+        ChoiceRow(listOf(false to "°C", true to "°F"), w.fahrenheit) { v -> edit { it.copy(weather = it.weather.copy(fahrenheit = v)) } }
+    }
+    if (picking) PlaceDialog(onDismiss = { picking = false })
+}
+
+/** Type a place, search, pick one hit. The query goes to Open-Meteo's geocoding only on "Search". */
+@Composable
+private fun PlaceDialog(onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<app.foyer.tv.home.weather.WeatherPlace>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val accent = LocalAccent.current
+    FoyerDialog(tr("Ort für das Wetter", "Place for the weather"), onDismiss, subtitle = tr("Stadt oder Ort, dann Suchen", "City or town, then Search")) { first ->
+        // Read inside the dialog: it has its own window, and with it its own keyboard control.
+        val keyboard = LocalSoftwareKeyboardController.current
+        val firstHit = remember { FocusRequester() }
+        var searches by remember { mutableStateOf(0) }
+        val search = {
+            if (text.isNotBlank() && !searching) {
+                searching = true
+                keyboard?.hide() // it would cover the results
+                scope.launch {
+                    results = app.foyer.tv.home.weather.Weather.searchPlaces(text, if (app.foyer.protocol.I18n.german.value) "de" else "en")
+                    searching = false
+                    searches++
+                }
+            }
+        }
+        // After each search: on to the first hit, or back to the text to fix it.
+        LaunchedEffect(searches) {
+            val found = results ?: return@LaunchedEffect
+            runCatching { (if (found.isEmpty()) first else firstHit).requestFocus() }
+            keyboard?.hide() // focusing the text field opens it again
+        }
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it.take(app.foyer.tv.home.weather.WeatherParser.MAX_QUERY_LENGTH) },
+            singleLine = true,
+            textStyle = FoyerType.Label,
+            cursorBrush = SolidColor(accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { search() }, onDone = { search() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(first)
+                // OK on the remote brings the keyboard back after a search closed it.
+                .onPreviewKeyEvent { e ->
+                    if (e.key != Key.DirectionCenter) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyUp) keyboard?.show()
+                    true
+                }
+                .clip(RoundedCornerShape(12.dp))
+                .background(FoyerTokens.SurfaceHigh)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FoyerButton(if (searching) tr("Suche …", "Searching …") else tr("Suchen", "Search"), onClick = search, primary = true)
+            FoyerButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
+        }
+        val found = results
+        if (found != null) {
+            Spacer(Modifier.height(8.dp))
+            if (found.isEmpty()) Note(tr("Nichts gefunden. Anders schreiben oder offline?", "Nothing found. Try another spelling, or are you offline?"))
+            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                found.forEachIndexed { i, place ->
+                    SettingItem(place.label, Modifier.firstFocus(firstHit, i == 0), onClick = {
+                        edit {
+                            it.copy(weather = it.weather.copy(enabled = true, place = place.label, latitude = place.latitude, longitude = place.longitude))
+                        }
+                        onDismiss()
+                    })
+                }
+            }
+        }
+    }
 }
 
 // ---- Content rows ----

@@ -3,6 +3,8 @@
 
     <!-- Content-row posters may be loaded over HTTPS (product decision, see HttpsPosterFetcher). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Weather refreshes as soon as the network is back. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Package visibility: only launchable apps, no QUERY_ALL_PACKAGES. -->
     <queries>

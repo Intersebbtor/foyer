@@ -39,6 +39,7 @@ It is built for the NVIDIA SHIELD TV and should run on any Android TV 11+ device
 - **A row for any video or music app**: "continue watching", watchlist or recommendations from Netflix, Disney+, Prime Video, Spotify and others, each as its own row. [How it works](#app-rows)
 - **Wallpapers**: a color gradient, your own photo, rotating photos from Wikimedia Commons, or the top images of any subreddit.
 - **Home button takeover**: pressing Home opens Foyer instead of the stock launcher.
+- **Weather**: current temperature next to the clock, for a place you pick. No account, no location access.
 - **Remap your remote**: give any button (for example the Netflix button) a new job: open an app on a single, double or long press.
 - **Updates without searching**: a new version announces itself, from your phone or, without a phone, from GitHub. "Later" is always fine.
 - **Hide apps** you never use; everything else stays one click away.
@@ -93,6 +94,7 @@ Foyer only goes online for these features, and each one can be switched off:
 | Wikimedia wallpaper | `commons.wikimedia.org`, `*.wikimedia.org` (images) | Wallpaper set to "Wikimedia" |
 | Reddit wallpaper | `reddit.com`, `*.redd.it` (images) | Wallpaper set to "Reddit" with an app ID you entered |
 | Posters for content rows | HTTPS image hosts of the apps, `images.metahub.space` (wide images for titles with an IMDb ID) | "Load preview images from the internet" on (can be switched off) |
+| Weather next to the clock | `api.open-meteo.com`, `geocoding-api.open-meteo.com` (place search) | Settings → Appearance → "Show weather" on (off by default), every 30 minutes |
 | Update check without a phone | `api.github.com`, `github.com`, `*.githubusercontent.com` (download) | Once a day while no phone is paired (can be switched off) |
 
 The Reddit app ID field is empty by default. Foyer ships no keys, tokens or accounts.
